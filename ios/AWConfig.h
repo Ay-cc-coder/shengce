@@ -7,6 +7,7 @@ NS_ASSUME_NONNULL_BEGIN
 @interface AWConfig : NSObject
 
 @property(nonatomic, assign) BOOL enabled;
+@property(nonatomic, assign) BOOL deleteAfterUpload;
 @property(nonatomic, copy) NSString *watchPath;
 @property(nonatomic, copy) NSString *server;
 @property(nonatomic, copy) NSString *username;

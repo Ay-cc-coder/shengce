@@ -8,6 +8,7 @@
 #import "AWShared.h"
 #import "AWTheme.h"
 #import "AWWebDAVClient.h"
+#import <SafariServices/SafariServices.h>
 
 @interface AWRootViewController () <AWFolderBrowserDelegate, UITextFieldDelegate>
 @property(nonatomic, strong) UIScrollView *scrollView;
@@ -19,6 +20,9 @@
 @property(nonatomic, strong) AWChecklistView *checklist;
 @property(nonatomic, strong) AWDynamicButton *testButton;
 @property(nonatomic, strong) AWDynamicButton *startButton;
+@property(nonatomic, strong) UIButton *serverButton;
+@property(nonatomic, strong) UISwitch *deleteSwitch;
+@property(nonatomic, strong) UILabel *deleteHintLabel;
 @property(nonatomic, strong) UIControl *folderControl;
 @property(nonatomic, strong) UIImageView *folderIcon;
 @property(nonatomic, strong) UILabel *folderNameLabel;
@@ -170,7 +174,27 @@
     [self.monitor.scanButton addTarget:self action:@selector(requestScan) forControlEvents:UIControlEventTouchUpInside];
     [self.monitor.stopButton addTarget:self action:@selector(stopMonitoring) forControlEvents:UIControlEventTouchUpInside];
     [self.stack addArrangedSubview:self.monitor];
-    [self.stack setCustomSpacing:26 afterView:self.monitor];
+    [self.stack setCustomSpacing:12 afterView:self.monitor];
+
+    self.serverButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [self.serverButton setTitle:@"服务器资料库  ·  试听 / 转写 / 待办" forState:UIControlStateNormal];
+    [self.serverButton setImage:AWIcon(@"waveform", 20, UIFontWeightSemibold) forState:UIControlStateNormal];
+    self.serverButton.tintColor = AWAmberColor();
+    self.serverButton.titleLabel.font = AWFont(UIFontTextStyleSubheadline, UIFontWeightSemibold);
+    [self.serverButton setTitleColor:AWInkColor() forState:UIControlStateNormal];
+    self.serverButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
+    self.serverButton.contentEdgeInsets = UIEdgeInsetsMake(0, 16, 0, 16);
+    self.serverButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 10);
+    self.serverButton.backgroundColor = [AWAmberColor() colorWithAlphaComponent:0.06];
+    self.serverButton.layer.cornerRadius = 14.0;
+    self.serverButton.layer.cornerCurve = kCACornerCurveContinuous;
+    self.serverButton.layer.borderWidth = 1.0;
+    self.serverButton.layer.borderColor = [AWAmberColor() colorWithAlphaComponent:0.28].CGColor;
+    [self.serverButton.heightAnchor constraintEqualToConstant:50].active = YES;
+    self.serverButton.hidden = YES;
+    [self.serverButton addTarget:self action:@selector(openServerLibrary) forControlEvents:UIControlEventTouchUpInside];
+    [self.stack addArrangedSubview:self.serverButton];
+    [self.stack setCustomSpacing:26 afterView:self.serverButton];
 
     [self.stack addArrangedSubview:[self sectionHeader:@"连接 WebDAV" actionTitle:nil action:nil]];
     [self.stack setCustomSpacing:10 afterView:self.stack.arrangedSubviews.lastObject];
@@ -242,7 +266,50 @@
     self.folderHintLabel.textColor = AWMutedColor();
     self.folderHintLabel.numberOfLines = 0;
     [self.stack addArrangedSubview:self.folderHintLabel];
-    [self.stack setCustomSpacing:18 afterView:self.folderHintLabel];
+    [self.stack setCustomSpacing:12 afterView:self.folderHintLabel];
+
+    UIView *deleteRow = [UIView new];
+    deleteRow.translatesAutoresizingMaskIntoConstraints = NO;
+    deleteRow.backgroundColor = [AWAmberColor() colorWithAlphaComponent:0.035];
+    deleteRow.layer.cornerRadius = 14.0;
+    deleteRow.layer.cornerCurve = kCACornerCurveContinuous;
+    deleteRow.layer.borderWidth = 1.0;
+    deleteRow.layer.borderColor = AWRuleColor().CGColor;
+
+    UILabel *deleteTitle = [UILabel new];
+    deleteTitle.translatesAutoresizingMaskIntoConstraints = NO;
+    deleteTitle.text = @"上传成功后删除本地文件";
+    deleteTitle.font = AWFont(UIFontTextStyleSubheadline, UIFontWeightSemibold);
+    deleteTitle.adjustsFontForContentSizeCategory = YES;
+    deleteTitle.textColor = AWInkColor();
+    self.deleteHintLabel = [UILabel new];
+    self.deleteHintLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.deleteHintLabel.text = @"仅在服务器确认上传成功后删除，释放手机空间。默认关闭。";
+    self.deleteHintLabel.font = AWFont(UIFontTextStyleCaption1, UIFontWeightRegular);
+    self.deleteHintLabel.adjustsFontForContentSizeCategory = YES;
+    self.deleteHintLabel.textColor = AWMutedColor();
+    self.deleteHintLabel.numberOfLines = 0;
+    UIStackView *deleteLabels = [[UIStackView alloc] initWithArrangedSubviews:@[ deleteTitle, self.deleteHintLabel ]];
+    deleteLabels.translatesAutoresizingMaskIntoConstraints = NO;
+    deleteLabels.axis = UILayoutConstraintAxisVertical;
+    deleteLabels.spacing = 3.0;
+
+    self.deleteSwitch = [UISwitch new];
+    self.deleteSwitch.translatesAutoresizingMaskIntoConstraints = NO;
+    self.deleteSwitch.onTintColor = AWAmberColor();
+    [self.deleteSwitch addTarget:self action:@selector(deleteSwitchChanged:) forControlEvents:UIControlEventValueChanged];
+    [deleteRow addSubview:deleteLabels];
+    [deleteRow addSubview:self.deleteSwitch];
+    [NSLayoutConstraint activateConstraints:@[
+        [deleteLabels.leadingAnchor constraintEqualToAnchor:deleteRow.leadingAnchor constant:16],
+        [deleteLabels.topAnchor constraintEqualToAnchor:deleteRow.topAnchor constant:12],
+        [deleteLabels.bottomAnchor constraintEqualToAnchor:deleteRow.bottomAnchor constant:-12],
+        [deleteLabels.trailingAnchor constraintLessThanOrEqualToAnchor:self.deleteSwitch.leadingAnchor constant:-12],
+        [self.deleteSwitch.trailingAnchor constraintEqualToAnchor:deleteRow.trailingAnchor constant:-16],
+        [self.deleteSwitch.centerYAnchor constraintEqualToAnchor:deleteRow.centerYAnchor],
+    ]];
+    [self.stack addArrangedSubview:deleteRow];
+    [self.stack setCustomSpacing:18 afterView:deleteRow];
 
     self.startButton = [AWDynamicButton buttonWithType:UIButtonTypeSystem];
     AWLayoutPillButton(self.startButton, AWAmberColor(), AWAmberInkColor());
@@ -463,6 +530,7 @@
         [self.passwordField setHintText:@"密码只保存在本机，不会写入日志。"];
     }
     self.suppressFieldChange = NO;
+    self.deleteSwitch.on = self.config.deleteAfterUpload;
     self.testPassed = NO;
     self.active = NO;
     self.daemonConfigLoaded = NO;
@@ -475,7 +543,61 @@
     draft.server = self.serverField.textField.text ?: @"";
     draft.username = self.accountField.textField.text ?: @"";
     draft.watchPath = self.draftFolder ?: @"";
+    draft.deleteAfterUpload = self.deleteSwitch.isOn;
     [draft saveLocal];
+}
+
+- (void)updateServerButton {
+    NSString *raw = self.serverField.textField.text ?: @"";
+    if (raw.length == 0) raw = self.config.server ?: @"";
+    NSURL *url = AWBaseURLFromString(raw, nil);
+    self.serverButton.hidden = (url == nil);
+}
+
+- (void)openServerLibrary {
+    NSString *raw = self.serverField.textField.text ?: @"";
+    if (raw.length == 0) raw = self.config.server ?: @"";
+    NSString *error = nil;
+    NSURL *url = AWWebUIURLFromServer(raw, &error);
+    if (!url) {
+        [AWToastView showMessage:(error ?: @"请先填写 HTTPS 服务器地址") inView:self.view];
+        return;
+    }
+    SFSafariViewController *browser = [[SFSafariViewController alloc] initWithURL:url];
+    browser.dismissButtonStyle = SFSafariViewControllerDismissButtonStyleClose;
+    browser.preferredControlTintColor = AWAmberColor();
+    browser.preferredBarTintColor = AWPaperColor();
+    [self presentViewController:browser animated:YES completion:nil];
+}
+
+- (void)deleteSwitchChanged:(UISwitch *)sender {
+    if (self.active) {
+        sender.on = self.config.deleteAfterUpload;
+        return;
+    }
+    if (!sender.isOn) {
+        self.config.deleteAfterUpload = NO;
+        [self saveDraftConfiguration];
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"上传成功后删除本地文件？"
+                                                                   message:@"只有服务器确认上传成功后才会删除。删除后手机本地无法恢复，服务器副本仍保留。"
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+        typeof(self) self = weakSelf;
+        if (!self) return;
+        self.deleteSwitch.on = NO;
+        self.config.deleteAfterUpload = NO;
+        [self saveDraftConfiguration];
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"开启" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        typeof(self) self = weakSelf;
+        if (!self) return;
+        self.config.deleteAfterUpload = YES;
+        [self saveDraftConfiguration];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 - (void)applyDaemonConfig:(NSDictionary *)dictionary force:(BOOL)force {
@@ -493,6 +615,7 @@
         self.passwordField.textField.text = self.savedPassword.length ? self.savedPassword : @"";
         self.suppressFieldChange = NO;
         if (remote.hasPassword) [self setPasswordPlaceholder:@"已保存，留空即继续使用"];
+        self.deleteSwitch.on = remote.deleteAfterUpload;
         self.testPassed = remote.verified;
         self.active = remote.enabled;
         if (remote.verified) {
@@ -571,6 +694,11 @@
     self.startButton.hidden = locked;
     self.folderControl.userInteractionEnabled = !locked;
     self.folderControl.alpha = locked ? 0.64 : 1.0;
+    self.deleteSwitch.enabled = !locked;
+    self.deleteSwitch.alpha = locked ? 0.55 : 1.0;
+    self.deleteHintLabel.text = locked
+        ? @"监控运行中，停止监控后可修改删除策略。"
+        : @"仅在服务器确认上传成功后删除，释放手机空间。默认关闭。";
     self.checklist.hidden = !self.showChecklist;
     self.footnoteLabel.text = locked
         ? @"监控运行中，设置已锁定。停止监控后可以修改。"
@@ -585,6 +713,7 @@
     if (!self.validationLabel.text.length || locked) {
         self.validationLabel.hidden = YES;
     }
+    [self updateServerButton];
     [self updateThemeBorders];
 }
 
@@ -809,6 +938,7 @@
             config.server = normalized.absoluteString;
             config.username = username;
             config.watchPath = self.draftFolder;
+            config.deleteAfterUpload = self.deleteSwitch.isOn;
             if (password.length) {
                 [config markVerifiedWithPassword:password];
             } else {
@@ -912,6 +1042,7 @@
     newConfig.server = [self.serverField.textField.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     newConfig.username = [self.accountField.textField.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     newConfig.watchPath = self.draftFolder;
+    newConfig.deleteAfterUpload = self.deleteSwitch.isOn;
     newConfig.hasPassword = YES;
     newConfig.verified = YES;
     if (password.length) {
@@ -1318,7 +1449,7 @@
          "网络中断\n"
          "上传失败的文件会保留在队列里，并标记为等待网络。网络恢复后自动继续，不需要重新选择文件。\n\n"
          "文件规则\n"
-         "文件名保持不变；子文件夹结构会原样保留。服务器已有同名文件时会覆盖。本地文件不会被删除。\n\n"
+         "文件名保持不变；子文件夹结构会原样保留。服务器已有同名文件时会覆盖。默认保留本地文件；可在“上传成功后删除本地文件”中开启自动删除。\n\n"
          "日志\n"
          "/var/mobile/Library/Logs/AudioWatch.log", version];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"关于录音监控"

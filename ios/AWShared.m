@@ -217,6 +217,26 @@ NSURL *AWBaseURLFromString(NSString *raw, NSString **error) {
     return url;
 }
 
+NSURL *AWWebUIURLFromServer(NSString *raw, NSString **error) {
+    NSURL *base = AWBaseURLFromString(raw, error);
+    if (!base) return nil;
+    NSURLComponents *components = [NSURLComponents componentsWithURL:base resolvingAgainstBaseURL:NO];
+    NSString *path = components.path ?: @"/";
+    NSMutableArray<NSString *> *parts = [[path componentsSeparatedByString:@"/"] mutableCopy];
+    NSInteger last = (NSInteger)parts.count - 1;
+    while (last >= 0 && [parts[last] length] == 0) last--;
+    if (last >= 0 && [parts[last].lowercaseString isEqualToString:@"dav"]) {
+        [parts removeObjectsInRange:NSMakeRange((NSUInteger)last, parts.count - (NSUInteger)last)];
+    }
+    NSString *result = [parts componentsJoinedByString:@"/"];
+    if (![result hasPrefix:@"/"]) result = [@"/" stringByAppendingString:result];
+    if (![result hasSuffix:@"/"]) result = [result stringByAppendingString:@"/"];
+    components.path = result;
+    components.query = nil;
+    components.fragment = nil;
+    return components.URL;
+}
+
 NSURL *AWURLByAppendingRelativePath(NSURL *baseURL, NSString *relativePath) {
     if (!baseURL) return nil;
     NSURLComponents *components = [NSURLComponents componentsWithURL:baseURL resolvingAgainstBaseURL:NO];

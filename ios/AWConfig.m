@@ -5,6 +5,7 @@ static NSString *const AWLocalServer = @"AudioWatch.server";
 static NSString *const AWLocalUsername = @"AudioWatch.username";
 static NSString *const AWLocalWatchPath = @"AudioWatch.watchPath";
 static NSString *const AWLocalTestedAt = @"AudioWatch.testedAt";
+static NSString *const AWLocalDeleteAfterUpload = @"AudioWatch.deleteAfterUpload";
 
 @implementation AWConfig
 
@@ -15,6 +16,7 @@ static NSString *const AWLocalTestedAt = @"AudioWatch.testedAt";
     config.username = [defaults stringForKey:AWLocalUsername] ?: @"";
     config.watchPath = [defaults stringForKey:AWLocalWatchPath] ?: @"";
     config.testedAt = [defaults doubleForKey:AWLocalTestedAt];
+    config.deleteAfterUpload = [defaults boolForKey:AWLocalDeleteAfterUpload];
     config.hasPassword = NO;
     config.verified = NO;
     return config;
@@ -26,6 +28,7 @@ static NSString *const AWLocalTestedAt = @"AudioWatch.testedAt";
     [defaults removeObjectForKey:AWLocalUsername];
     [defaults removeObjectForKey:AWLocalWatchPath];
     [defaults removeObjectForKey:AWLocalTestedAt];
+    [defaults removeObjectForKey:AWLocalDeleteAfterUpload];
     [defaults synchronize];
 }
 
@@ -44,6 +47,7 @@ static NSString *const AWLocalTestedAt = @"AudioWatch.testedAt";
     AWConfig *config = [AWConfig new];
     if (![dictionary isKindOfClass:NSDictionary.class]) return config;
     config.enabled = [dictionary[@"enabled"] boolValue];
+    config.deleteAfterUpload = [dictionary[@"deleteAfterUpload"] boolValue];
     config.watchPath = [dictionary[@"watchPath"] isKindOfClass:NSString.class] ? dictionary[@"watchPath"] : @"";
     config.server = [dictionary[@"server"] isKindOfClass:NSString.class] ? dictionary[@"server"] : @"";
     config.username = [dictionary[@"username"] isKindOfClass:NSString.class] ? dictionary[@"username"] : @"";
@@ -60,6 +64,7 @@ static NSString *const AWLocalTestedAt = @"AudioWatch.testedAt";
     [defaults setObject:self.username ?: @"" forKey:AWLocalUsername];
     [defaults setObject:self.watchPath ?: @"" forKey:AWLocalWatchPath];
     [defaults setDouble:self.testedAt forKey:AWLocalTestedAt];
+    [defaults setBool:self.deleteAfterUpload forKey:AWLocalDeleteAfterUpload];
     [defaults synchronize];
 }
 
@@ -90,6 +95,7 @@ static NSString *const AWLocalTestedAt = @"AudioWatch.testedAt";
         @"username": self.username ?: @"",
         @"watchPath": self.watchPath ?: @"",
         @"enabled": @(self.enabled),
+        @"deleteAfterUpload": @(self.deleteAfterUpload),
         @"testedAt": @(self.testedAt),
         @"testFingerprint": self.testFingerprint ?: @"",
     } mutableCopy];
@@ -111,6 +117,7 @@ static NSString *const AWLocalTestedAt = @"AudioWatch.testedAt";
         @"hasPassword": @(self.hasPassword),
         @"verified": @(self.verified),
         @"enabled": @(self.enabled),
+        @"deleteAfterUpload": @(self.deleteAfterUpload),
     };
 }
 

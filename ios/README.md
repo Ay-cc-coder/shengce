@@ -13,23 +13,23 @@
 ## 安装
 
 GitHub 仓库：<https://github.com/Ay-cc-coder/shengce>  
-最新 Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.6>
+最新 Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.7>
 
 ### 安装包
 
-[com.liseng.audiowatch_1.0.6_iphoneos-arm64e.deb](packages/com.liseng.audiowatch_1.0.6_iphoneos-arm64e.deb)
+[com.liseng.audiowatch_1.0.7_iphoneos-arm64e.deb](packages/com.liseng.audiowatch_1.0.7_iphoneos-arm64e.deb)
 
-SHA-256：`b0a13031eadb6257f6e7c877f6dbb0f3a31545d038362e628e2db9348cdec5a1`
+SHA-256：`bbae23c8421a72b5929013ab96452bc6fef60bec01033ccb6dde874f4cfffc80`
 
 在 Sileo / Zebra / Filza 中安装上面的 `.deb`。
 
 或 SSH：
 
 ```bash
-scp -P 2222 packages/com.liseng.audiowatch_1.0.6_iphoneos-arm64e.deb \
+scp -P 2222 packages/com.liseng.audiowatch_1.0.7_iphoneos-arm64e.deb \
   root@<device>:/var/tmp/
 ssh -p 2222 root@<device> \
-  'dpkg -i /var/tmp/com.liseng.audiowatch_1.0.6_iphoneos-arm64e.deb'
+  'dpkg -i /var/tmp/com.liseng.audiowatch_1.0.7_iphoneos-arm64e.deb'
 ```
 
 安装后桌面出现“录音监控”图标。包内含：
@@ -58,7 +58,7 @@ App 会保留你填写的服务器、账号、文件夹和密码；测试遗留�
 - 文件夹里已有的文件会先上传；
 - 之后只有新文件出现时才唤醒守护进程；
 - 文件名与子目录结构保持不变；
-- 本地文件不会被删除；服务器同名文件会被覆盖；
+- 默认保留本地文件；可在 App 中开启“上传成功后删除本地文件”；服务器同名文件会被覆盖；
 - 从后台把 App 划掉不会停止守护进程；要停止监听请回到 App 点“停止监控”。
 
 ## 断网与重试
@@ -68,11 +68,25 @@ App 会保留你填写的服务器、账号、文件夹和密码；测试遗留�
 - 网络恢复后自动继续，App 关闭也不影响；
 - 账号/权限/空间等永久错误会显示“需要检查”，修正后重新测试并开始即可重试。
 
+## 队列与本地文件
+
+- 在“全部记录”里点按一行，或点右侧信息按钮/左滑，可以**重试**或**移出上传队列**。
+- 重试会重新检查原路径，并按文件名在监控文件夹中寻找同名文件；仍找不到时可以移出队列。
+- 移出队列只清理上传任务，不会删除本地文件。
+- 已上传的记录可以手动“删除本地文件”，服务器副本保留。
+- 首页“上传成功后删除本地文件”默认关闭；停止监控后可开启。开启后只有服务器确认写入成功才会删除本地文件，适合在服务器归档后释放手机空间。
+
+## 服务器资料库
+
+首页的“服务器资料库”按钮会在 App 内打开声册的移动 WebUI。WebDAV 地址如果以 `/dav/` 结尾，会自动去掉 `/dav` 打开服务器根地址。
+
+首次使用声册管理员密码登录；登录状态由 Safari 保存。之后可以直接试听已上传录音、查看转写/摘要/待办，不需要在 App 里重复实现一套界面。
+
 ## 文件规则
 
 - 递归包含子目录；子目录在服务器上按需 `MKCOL`。
 - 跳过隐藏文件、`._*`、`.tmp`、`.part`、`.crdownload` 等临时文件。
-- 不改名、不转码、不删除本地文件。
+- 不改名、不转码；默认不删除本地文件，只有主动开启“上传成功后删除本地文件”或手动删除时才清理。
 - 只接受 HTTPS；账号密码只保存在本机，不写入日志。密码首次输入后会保存，下次打开自动使用，无需重复输入。
 - 所有文件（不仅是音频）都会按上述规则上传；可用文件夹范围来控制。
 
@@ -85,7 +99,7 @@ App 会保留你填写的服务器、账号、文件夹和密码；测试遗留�
 iOS 端位于声册仓库的 `ios/` 目录：
 
 - 仓库：<https://github.com/Ay-cc-coder/shengce>
-- Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.6>
+- Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.7>
 
 后续发版（在仓库根目录执行）：
 

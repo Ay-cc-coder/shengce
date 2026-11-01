@@ -76,6 +76,15 @@
     refresh.tintColor = AWAmberColor();
     [refresh addTarget:self action:@selector(reloadFromDisk) forControlEvents:UIControlEventValueChanged];
     _tableView.refreshControl = refresh;
+    UILabel *hint = [UILabel new];
+    hint.frame = CGRectMake(0, 0, self.view.bounds.size.width, 52);
+    hint.text = @"点按记录可重试、移出队列，或删除已上传的本地文件。";
+    hint.textAlignment = NSTextAlignmentCenter;
+    hint.font = AWFont(UIFontTextStyleCaption1, UIFontWeightRegular);
+    hint.textColor = AWMutedColor();
+    hint.numberOfLines = 0;
+    _tableView.tableFooterView = hint;
+
     [self.view addSubview:_tableView];
     [NSLayoutConstraint activateConstraints:@[
         [_tableView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
@@ -185,9 +194,9 @@
     label.font = AWFont(UIFontTextStyleFootnote, UIFontWeightSemibold);
     label.textColor = AWMutedColor();
     if (self.pending.count && section == 0) {
-        label.text = [NSString stringWithFormat:@"待上传 · %lu", (unsigned long)self.pending.count];
+        label.text = [NSString stringWithFormat:@"待上传 · %lu · 点按管理", (unsigned long)self.pending.count];
     } else {
-        label.text = [NSString stringWithFormat:@"已完成 · %lu", (unsigned long)self.history.count];
+        label.text = [NSString stringWithFormat:@"已完成 · %lu · 点按管理", (unsigned long)self.history.count];
     }
     [header addSubview:label];
     [NSLayoutConstraint activateConstraints:@[
@@ -202,7 +211,128 @@
     AWActivityCell *cell = [tableView dequeueReusableCellWithIdentifier:@"ActivityCell" forIndexPath:indexPath];
     NSArray<NSDictionary *> *items = [self itemsForSection:indexPath.section];
     [cell.rowView configureWithItem:items[indexPath.row]];
+    cell.accessoryType = UITableViewCellAccessoryDetailButton;
+    cell.tintColor = AWAmberColor();
     return cell;
+}
+
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    [self presentActionsForIndexPath:indexPath];
+}
+
+- (void)tableView:(UITableView *)tableView accessoryButtonTappedForRowWithIndexPath:(NSIndexPath *)indexPath {
+    [self presentActionsForIndexPath:indexPath];
+}
+
+- (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
+    NSDictionary *item = [self itemsForSection:indexPath.section][indexPath.row];
+    BOOL pending = self.pending.count && indexPath.section == 0;
+    UIContextualAction *retry = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal
+                                                                       title:@"重试"
+                                                                     handler:^(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL)) {
+        [self retryItem:item completion:completion];
+    }];
+    retry.backgroundColor = AWAmberColor();
+    if (pending) {
+        UIContextualAction *remove = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive
+                                                                             title:@"移出队列"
+                                                                           handler:^(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL)) {
+            [self removeItem:item completion:completion];
+        }];
+        return [UISwipeActionsConfiguration configurationWithActions:@[ remove, retry ]];
+    }
+    if (![item[@"localDeleted"] boolValue]) {
+        UIContextualAction *deleteLocal = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive
+                                                                                  title:@"删除本地"
+                                                                                handler:^(UIContextualAction *action, UIView *sourceView, void (^completion)(BOOL)) {
+            [self confirmDeleteLocalItem:item completion:completion];
+        }];
+        return [UISwipeActionsConfiguration configurationWithActions:@[ deleteLocal, retry ]];
+    }
+    return [UISwipeActionsConfiguration configurationWithActions:@[ retry ]];
+}
+
+- (void)presentActionsForIndexPath:(NSIndexPath *)indexPath {
+    NSDictionary *item = [self itemsForSection:indexPath.section][indexPath.row];
+    BOOL pending = self.pending.count && indexPath.section == 0;
+    NSString *name = [item[@"name"] isKindOfClass:NSString.class] ? item[@"name"] : @"这个文件";
+    UIAlertController *sheet = [UIAlertController alertControllerWithTitle:name
+                                                                    message:pending ? @"重试会重新检查本地文件；移出队列不会删除本地文件。" : @"已上传文件可从服务器重新拉取查看。"
+                                                             preferredStyle:UIAlertControllerStyleActionSheet];
+    __weak typeof(self) weakSelf = self;
+    [sheet addAction:[UIAlertAction actionWithTitle:@"重试" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        [weakSelf retryItem:item completion:nil];
+    }]];
+    if (pending) {
+        [sheet addAction:[UIAlertAction actionWithTitle:@"移出上传队列" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+            [weakSelf removeItem:item completion:nil];
+        }]];
+    } else if (![item[@"localDeleted"] boolValue]) {
+        [sheet addAction:[UIAlertAction actionWithTitle:@"删除本地文件" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+            [weakSelf confirmDeleteLocalItem:item completion:nil];
+        }]];
+    }
+    [sheet addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    if (sheet.popoverPresentationController) {
+        UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:indexPath];
+        sheet.popoverPresentationController.sourceView = cell ?: self.view;
+        sheet.popoverPresentationController.sourceRect = cell ? cell.bounds : self.view.bounds;
+    }
+    [self presentViewController:sheet animated:YES completion:nil];
+}
+
+- (void)retryItem:(NSDictionary *)item completion:(void (^)(BOOL))completion {
+    NSString *relativePath = [item[@"relativePath"] isKindOfClass:NSString.class] ? item[@"relativePath"] : @"";
+    [self.daemonClient postCommand:@"/v1/queue/retry" body:@{ @"relativePath": relativePath } completion:^(NSDictionary *response, NSError *error) {
+        if (error) {
+            [AWToastView showMessage:error.localizedDescription ?: @"重试失败" inView:self.view];
+            if (completion) completion(NO);
+            return;
+        }
+        [AWToastView showMessage:[response[@"message"] isKindOfClass:NSString.class] ? response[@"message"] : @"已重新加入队列" inView:self.view];
+        [self reloadFromDisk];
+        if (completion) completion(YES);
+    }];
+}
+
+- (void)removeItem:(NSDictionary *)item completion:(void (^)(BOOL))completion {
+    NSString *relativePath = [item[@"relativePath"] isKindOfClass:NSString.class] ? item[@"relativePath"] : @"";
+    [self.daemonClient postCommand:@"/v1/queue/remove" body:@{ @"relativePath": relativePath } completion:^(NSDictionary *response, NSError *error) {
+        if (error) {
+            [AWToastView showMessage:error.localizedDescription ?: @"移出队列失败" inView:self.view];
+            if (completion) completion(NO);
+            return;
+        }
+        [AWToastView showMessage:@"已移出队列，本地文件保留" inView:self.view];
+        [self reloadFromDisk];
+        if (completion) completion(YES);
+    }];
+}
+
+- (void)confirmDeleteLocalItem:(NSDictionary *)item completion:(void (^)(BOOL))completion {
+    NSString *name = [item[@"name"] isKindOfClass:NSString.class] ? item[@"name"] : @"这个文件";
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"删除本地文件？"
+                                                                   message:[NSString stringWithFormat:@"“%@”上传后的服务器副本会保留；删除手机本地文件后无法恢复。", name]
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+        if (completion) completion(NO);
+    }]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"删除本地" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
+        NSString *relativePath = [item[@"relativePath"] isKindOfClass:NSString.class] ? item[@"relativePath"] : @"";
+        [self.daemonClient postCommand:@"/v1/local/delete" body:@{ @"relativePath": relativePath } completion:^(NSDictionary *response, NSError *error) {
+            if (error) {
+                [AWToastView showMessage:error.localizedDescription ?: @"删除本地文件失败" inView:self.view];
+                if (completion) completion(NO);
+                return;
+            }
+            [AWToastView showMessage:@"已删除本地文件，服务器副本保留" inView:self.view];
+            [self reloadFromDisk];
+            if (completion) completion(YES);
+        }];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
 }
 
 @end

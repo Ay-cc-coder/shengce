@@ -69,6 +69,7 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
 @property(nonatomic, assign) NSTimeInterval testedAt;
 @property(nonatomic, assign) NSTimeInterval updatedAt;
 @property(nonatomic, assign) BOOL enabled;
+@property(nonatomic, assign) BOOL deleteAfterUpload;
 @property(nonatomic, assign) BOOL valid;
 @property(nonatomic, assign) BOOL hasConfig;
 @property(nonatomic, assign) BOOL initialScanComplete;
@@ -160,6 +161,7 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
 
     BOOL newHasConfig = [json isKindOfClass:NSDictionary.class];
     BOOL newEnabled = newHasConfig ? [json[@"enabled"] boolValue] : NO;
+    BOOL newDeleteAfterUpload = newHasConfig ? [json[@"deleteAfterUpload"] boolValue] : NO;
     NSString *newWatch = newHasConfig && [json[@"watchPath"] isKindOfClass:NSString.class] ? json[@"watchPath"] : @"";
     NSString *newServer = newHasConfig && [json[@"server"] isKindOfClass:NSString.class] ? json[@"server"] : @"";
     NSString *newUsername = newHasConfig && [json[@"username"] isKindOfClass:NSString.class] ? json[@"username"] : @"";
@@ -196,6 +198,7 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
 
     BOOL changed = (newHasConfig != self.hasConfig) ||
                    (newEnabled != self.enabled) ||
+                   (newDeleteAfterUpload != self.deleteAfterUpload) ||
                    ![newWatch isEqualToString:(self.watchPath ?: @"")] ||
                    ![newServer isEqualToString:(self.server ?: @"")] ||
                    ![newUsername isEqualToString:(self.username ?: @"")] ||
@@ -205,6 +208,7 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
 
     self.hasConfig = newHasConfig;
     self.enabled = newEnabled;
+    self.deleteAfterUpload = newDeleteAfterUpload;
     self.watchPath = newWatch;
     self.server = newServer;
     self.username = newUsername;
@@ -427,6 +431,193 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
     return nil;
 }
 
+- (NSMutableDictionary *)pendingEntryForRelativePath:(NSString *)relativePath {
+    for (NSMutableDictionary *entry in self.pending) {
+        if ([entry[@"relativePath"] isEqualToString:relativePath]) return entry;
+    }
+    return nil;
+}
+
+- (BOOL)resolveEntryPath:(NSMutableDictionary *)entry {
+    NSString *path = [entry[@"path"] isKindOfClass:NSString.class] ? entry[@"path"] : @"";
+    NSDictionary *stat = AWStatForPath(path);
+    if (stat) return YES;
+
+    NSString *relative = [entry[@"relativePath"] isKindOfClass:NSString.class] ? entry[@"relativePath"] : @"";
+    if (relative.length && self.watchPath.length) {
+        NSString *candidate = [self.watchPath stringByAppendingPathComponent:relative];
+        stat = AWStatForPath(candidate);
+        if (stat) {
+            entry[@"path"] = candidate;
+            entry[@"name"] = candidate.lastPathComponent;
+            return YES;
+        }
+    }
+    if (self.watchPath.length == 0) return NO;
+
+    NSString *rawName = [entry[@"name"] isKindOfClass:NSString.class] ? entry[@"name"] : relative.lastPathComponent;
+    NSString *wanted = [rawName precomposedStringWithCanonicalMapping].lowercaseString;
+    if (wanted.length == 0) return NO;
+
+    NSMutableArray<NSString *> *matches = [NSMutableArray array];
+    NSDirectoryEnumerator<NSString *> *enumerator = [[NSFileManager defaultManager] enumeratorAtPath:self.watchPath];
+    for (NSString *childRelative in enumerator) {
+        NSString *name = childRelative.lastPathComponent;
+        if ([name hasPrefix:@"."]) {
+            BOOL isDir = NO;
+            NSString *child = [self.watchPath stringByAppendingPathComponent:childRelative];
+            if ([[NSFileManager defaultManager] fileExistsAtPath:child isDirectory:&isDir] && isDir) {
+                [enumerator skipDescendants];
+            }
+            continue;
+        }
+        if (![[name precomposedStringWithCanonicalMapping].lowercaseString isEqualToString:wanted]) continue;
+        NSString *child = [self.watchPath stringByAppendingPathComponent:childRelative];
+        if (AWStatForPath(child)) [matches addObject:child];
+        if (matches.count > 1) break;
+    }
+    if (matches.count != 1) return NO;
+    NSString *found = matches.firstObject;
+    entry[@"path"] = found;
+    NSString *prefix = [self.watchPath stringByAppendingString:@"/"];
+    entry[@"relativePath"] = [found hasPrefix:prefix] ? [found substringFromIndex:prefix.length] : found.lastPathComponent;
+    entry[@"name"] = found.lastPathComponent;
+    return YES;
+}
+
+- (BOOL)retryQueueItemWithRelativePath:(NSString *)relativePath message:(NSString **)message {
+    if (relativePath.length == 0 || self.watchPath.length == 0) {
+        if (message) *message = @"缺少文件路径";
+        return NO;
+    }
+    NSMutableDictionary *entry = [self pendingEntryForRelativePath:relativePath];
+    if (!entry) {
+        NSString *path = [self.watchPath stringByAppendingPathComponent:relativePath];
+        NSDictionary *stat = AWStatForPath(path);
+        if (!stat) {
+            if (message) *message = @"本地文件不存在，无法重试";
+            return NO;
+        }
+        entry = [@{
+            @"path": path,
+            @"relativePath": relativePath,
+            @"name": path.lastPathComponent ?: relativePath,
+            @"size": stat[@"size"],
+            @"mtime": stat[@"mtime"],
+            @"mtimeNsec": stat[@"mtimeNsec"],
+            @"discoveredAt": @(AWUnixTime()),
+            @"attempts": @0,
+            @"state": @"waiting",
+            @"ready": @YES,
+            @"error": @"",
+        } mutableCopy];
+        [self.pending addObject:entry];
+    } else if ([entry[@"state"] isEqualToString:@"uploading"]) {
+        if (message) *message = @"文件正在上传，请稍候";
+        return NO;
+    }
+
+    if (![self resolveEntryPath:entry]) {
+        entry[@"state"] = @"failed";
+        entry[@"ready"] = @YES;
+        entry[@"error"] = @"本地文件不存在；请确认文件仍在，或从队列移除";
+        self.lastError = entry[@"error"];
+        self.lastErrorAt = AWUnixTime();
+        [self saveStore];
+        [self publishStatus];
+        if (message) *message = entry[@"error"];
+        return NO;
+    }
+    NSDictionary *stat = AWStatForPath(entry[@"path"]);
+    if (!stat) {
+        entry[@"state"] = @"failed";
+        entry[@"ready"] = @YES;
+        entry[@"error"] = @"本地文件不存在；请确认文件仍在，或从队列移除";
+        [self saveStore];
+        [self publishStatus];
+        if (message) *message = entry[@"error"];
+        return NO;
+    }
+    entry[@"size"] = stat[@"size"];
+    entry[@"mtime"] = stat[@"mtime"];
+    entry[@"mtimeNsec"] = stat[@"mtimeNsec"];
+    entry[@"attempts"] = @0;
+    entry[@"state"] = @"waiting";
+    entry[@"ready"] = @YES;
+    entry[@"error"] = @"";
+    [self cancelRetry];
+    [self saveStore];
+    [self publishStatus];
+    [self uploadNextOnQueue];
+    if (message) *message = @"已重新加入上传队列";
+    return YES;
+}
+
+- (BOOL)removeQueueItemWithRelativePath:(NSString *)relativePath message:(NSString **)message {
+    NSMutableDictionary *entry = [self pendingEntryForRelativePath:relativePath];
+    if (!entry) {
+        if (message) *message = @"队列中没有这个文件";
+        return NO;
+    }
+    if ([entry[@"state"] isEqualToString:@"uploading"]) {
+        [self.uploader cancel];
+        self.uploader = nil;
+        self.uploading = NO;
+        self.activePath = nil;
+        self.generation++;
+    }
+    [self.pending removeObject:entry];
+    [self cancelRetry];
+    [self saveStore];
+    [self publishStatus];
+    [self uploadNextOnQueue];
+    if (message) *message = @"已从上传队列移除，本地文件保留";
+    return YES;
+}
+
+- (BOOL)deleteLocalFileForRelativePath:(NSString *)relativePath message:(NSString **)message {
+    if (relativePath.length == 0 || self.watchPath.length == 0) {
+        if (message) *message = @"缺少文件路径";
+        return NO;
+    }
+    NSString *path = [self.watchPath stringByAppendingPathComponent:relativePath];
+    if (![path hasPrefix:[self.watchPath stringByAppendingString:@"/"]]) {
+        if (message) *message = @"文件不在监控文件夹内";
+        return NO;
+    }
+    NSDictionary *ledger = self.ledger[path];
+    if (!ledger) {
+        if (message) *message = @"只有已经上传成功的文件才能删除本地副本";
+        return NO;
+    }
+    struct stat st;
+    if (lstat(path.fileSystemRepresentation, &st) != 0) {
+        if (message) *message = @"本地文件已经不存在";
+        return NO;
+    }
+    if (S_ISLNK(st.st_mode)) {
+        if (message) *message = @"不删除符号链接";
+        return NO;
+    }
+    NSError *error = nil;
+    if (![[NSFileManager defaultManager] removeItemAtPath:path error:&error]) {
+        if (message) *message = error.localizedDescription ?: @"无法删除本地文件";
+        return NO;
+    }
+    for (NSUInteger i = 0; i < self.history.count; i++) {
+        NSDictionary *item = self.history[i];
+        if (![item[@"relativePath"] isEqualToString:relativePath]) continue;
+        NSMutableDictionary *updated = [item mutableCopy];
+        updated[@"localDeleted"] = @YES;
+        [updated removeObjectForKey:@"localDeleteError"];
+        self.history[i] = updated;
+    }
+    [self saveStore];
+    [self publishStatus];
+    if (message) *message = @"已删除本地文件，服务器副本保留";
+    return YES;
+}
+
 - (void)scheduleStabilityForPath:(NSString *)path {
     NSMutableDictionary *entry = [self pendingEntryForPath:path];
     if (!entry) return;
@@ -580,7 +771,17 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
         self.lastUploadAt = AWUnixTime();
         self.lastError = nil;
         self.retryDelay = 15.0;
-        NSDictionary *historyItem = AWHistoryItem(entry, @"uploaded", @"", self.lastUploadAt);
+        NSMutableDictionary *historyItem = [AWHistoryItem(entry, @"uploaded", @"", self.lastUploadAt) mutableCopy];
+        if (self.deleteAfterUpload) {
+            NSError *deleteError = nil;
+            if ([[NSFileManager defaultManager] removeItemAtPath:path error:&deleteError]) {
+                historyItem[@"localDeleted"] = @YES;
+                NSLog(@"[AudioWatch] deleted local file after upload %@", entry[@"relativePath"]);
+            } else {
+                historyItem[@"localDeleteError"] = deleteError.localizedDescription ?: @"无法删除本地文件";
+                NSLog(@"[AudioWatch] failed to delete local file %@: %@", entry[@"relativePath"], deleteError.localizedDescription);
+            }
+        }
         [self.history insertObject:historyItem atIndex:0];
         if (self.history.count > 40) [self.history removeLastObject];
         NSLog(@"[AudioWatch] uploaded %@", entry[@"relativePath"]);
@@ -874,6 +1075,7 @@ static void AWReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
         @"username": self.username ?: @"",
         @"watchPath": self.watchPath ?: @"",
         @"enabled": @(self.enabled),
+        @"deleteAfterUpload": @(self.deleteAfterUpload),
         @"testedAt": @(self.testedAt),
         @"updatedAt": @(self.updatedAt),
         @"hasPassword": @(self.password.length > 0),
@@ -1215,6 +1417,48 @@ static void AWReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
         });
         return;
     }
+    if ([method isEqualToString:@"POST"] && [path isEqualToString:@"/v1/queue/retry"]) {
+        NSString *relativePath = [body[@"relativePath"] isKindOfClass:NSString.class] ? body[@"relativePath"] : @"";
+        dispatch_async(self.stateQueue, ^{
+            NSString *message = nil;
+            BOOL ok = [self retryQueueItemWithRelativePath:relativePath message:&message];
+            [self sendAPIResponse:fd status:(ok ? 200 : 409) object:@{
+                @"ok": @(ok),
+                @"message": message ?: @"",
+                @"error": ok ? @"" : (message ?: @"操作失败"),
+                @"status": [self composeStatus],
+            }];
+        });
+        return;
+    }
+    if ([method isEqualToString:@"POST"] && [path isEqualToString:@"/v1/queue/remove"]) {
+        NSString *relativePath = [body[@"relativePath"] isKindOfClass:NSString.class] ? body[@"relativePath"] : @"";
+        dispatch_async(self.stateQueue, ^{
+            NSString *message = nil;
+            BOOL ok = [self removeQueueItemWithRelativePath:relativePath message:&message];
+            [self sendAPIResponse:fd status:(ok ? 200 : 409) object:@{
+                @"ok": @(ok),
+                @"message": message ?: @"",
+                @"error": ok ? @"" : (message ?: @"操作失败"),
+                @"status": [self composeStatus],
+            }];
+        });
+        return;
+    }
+    if ([method isEqualToString:@"POST"] && [path isEqualToString:@"/v1/local/delete"]) {
+        NSString *relativePath = [body[@"relativePath"] isKindOfClass:NSString.class] ? body[@"relativePath"] : @"";
+        dispatch_async(self.stateQueue, ^{
+            NSString *message = nil;
+            BOOL ok = [self deleteLocalFileForRelativePath:relativePath message:&message];
+            [self sendAPIResponse:fd status:(ok ? 200 : 409) object:@{
+                @"ok": @(ok),
+                @"message": message ?: @"",
+                @"error": ok ? @"" : (message ?: @"操作失败"),
+                @"status": [self composeStatus],
+            }];
+        });
+        return;
+    }
     [self sendAPIResponse:fd status:404 object:@{ @"ok": @NO, @"error": @"接口不存在" }];
 }
 
@@ -1223,6 +1467,7 @@ static void AWReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
     NSString *username = [body[@"username"] isKindOfClass:NSString.class] ? [body[@"username"] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] : @"";
     NSString *watchPath = [body[@"watchPath"] isKindOfClass:NSString.class] ? [body[@"watchPath"] stringByStandardizingPath] : @"";
     BOOL enabled = [body[@"enabled"] boolValue];
+    BOOL deleteAfterUpload = [body[@"deleteAfterUpload"] boolValue];
     BOOL useStored = [body[@"useStoredPassword"] boolValue];
     NSString *password = [body[@"password"] isKindOfClass:NSString.class] ? body[@"password"] : @"";
 
@@ -1274,6 +1519,7 @@ static void AWReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
     NSDictionary *config = @{
         @"version": @1,
         @"enabled": @(enabled),
+        @"deleteAfterUpload": @(deleteAfterUpload),
         @"watchPath": watchPath,
         @"server": server,
         @"username": username,

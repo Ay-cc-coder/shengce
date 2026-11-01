@@ -447,9 +447,13 @@
     self.nameLabel.text = name;
     NSMutableArray<NSString *> *parts = [NSMutableArray arrayWithObjects:statusText, AWFormatBytes(bytes), nil];
     if (time > 0) [parts addObject:AWShortTimeString(time)];
+    BOOL localDeleted = [item[@"localDeleted"] boolValue];
+    if ([status isEqualToString:@"uploaded"] && localDeleted) [parts addObject:@"本地已删除"];
     self.metaLabel.text = [parts componentsJoinedByString:@"  ·  "];
-    self.errorLabel.text = error.length ? error : nil;
-    self.errorLabel.hidden = error.length == 0;
+    NSString *deleteError = [item[@"localDeleteError"] isKindOfClass:NSString.class] ? item[@"localDeleteError"] : @"";
+    NSString *shownError = error.length ? error : deleteError;
+    self.errorLabel.text = shownError.length ? shownError : nil;
+    self.errorLabel.hidden = shownError.length == 0;
     self.accessibilityLabel = [NSString stringWithFormat:@"%@，%@，%@", name, statusText, self.metaLabel.text ?: @""];
     if (error.length) self.accessibilityValue = error;
 }
