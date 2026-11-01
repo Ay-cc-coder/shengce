@@ -37,6 +37,28 @@ static BOOL AWSameFingerprint(NSDictionary *a, NSDictionary *b) {
            [a[@"mtimeNsec"] isEqualToNumber:b[@"mtimeNsec"]];
 }
 
+static BOOL AWDeleteRegularFile(NSString *path, NSString **message) {
+    struct stat st;
+    if (lstat(path.fileSystemRepresentation, &st) != 0) {
+        if (message) *message = @"本地文件已经不存在";
+        return NO;
+    }
+    if (S_ISLNK(st.st_mode)) {
+        if (message) *message = @"不删除符号链接";
+        return NO;
+    }
+    if (!S_ISREG(st.st_mode)) {
+        if (message) *message = @"只删除普通文件";
+        return NO;
+    }
+    NSError *error = nil;
+    if (![[NSFileManager defaultManager] removeItemAtPath:path error:&error]) {
+        if (message) *message = error.localizedDescription ?: @"无法删除本地文件";
+        return NO;
+    }
+    return YES;
+}
+
 static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSString *error, NSTimeInterval time) {
     NSMutableDictionary *item = [NSMutableDictionary dictionary];
     item[@"name"] = entry[@"name"] ?: entry[@"relativePath"] ?: @"未命名文件";
@@ -580,8 +602,9 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
         if (message) *message = @"缺少文件路径";
         return NO;
     }
-    NSString *path = [self.watchPath stringByAppendingPathComponent:relativePath];
-    if (![path hasPrefix:[self.watchPath stringByAppendingString:@"/"]]) {
+    NSString *base = self.watchPath.stringByStandardizingPath;
+    NSString *path = [[base stringByAppendingPathComponent:relativePath] stringByStandardizingPath];
+    if (![path hasPrefix:[base stringByAppendingString:@"/"]]) {
         if (message) *message = @"文件不在监控文件夹内";
         return NO;
     }
@@ -600,20 +623,7 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
         if (message) *message = @"只有已经上传成功的文件才能删除本地副本";
         return NO;
     }
-    struct stat st;
-    if (lstat(path.fileSystemRepresentation, &st) != 0) {
-        if (message) *message = @"本地文件已经不存在";
-        return NO;
-    }
-    if (S_ISLNK(st.st_mode)) {
-        if (message) *message = @"不删除符号链接";
-        return NO;
-    }
-    NSError *error = nil;
-    if (![[NSFileManager defaultManager] removeItemAtPath:path error:&error]) {
-        if (message) *message = error.localizedDescription ?: @"无法删除本地文件";
-        return NO;
-    }
+    if (!AWDeleteRegularFile(path, message)) return NO;
     for (NSUInteger i = 0; i < self.history.count; i++) {
         NSDictionary *item = self.history[i];
         if (![item[@"relativePath"] isEqualToString:relativePath]) continue;
@@ -783,13 +793,13 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
         self.retryDelay = 15.0;
         NSMutableDictionary *historyItem = [AWHistoryItem(entry, @"uploaded", @"", self.lastUploadAt) mutableCopy];
         if (self.deleteAfterUpload) {
-            NSError *deleteError = nil;
-            if ([[NSFileManager defaultManager] removeItemAtPath:path error:&deleteError]) {
+            NSString *deleteMessage = nil;
+            if (AWDeleteRegularFile(path, &deleteMessage)) {
                 historyItem[@"localDeleted"] = @YES;
                 NSLog(@"[AudioWatch] deleted local file after upload %@", entry[@"relativePath"]);
             } else {
-                historyItem[@"localDeleteError"] = deleteError.localizedDescription ?: @"无法删除本地文件";
-                NSLog(@"[AudioWatch] failed to delete local file %@: %@", entry[@"relativePath"], deleteError.localizedDescription);
+                historyItem[@"localDeleteError"] = deleteMessage ?: @"无法删除本地文件";
+                NSLog(@"[AudioWatch] failed to delete local file %@: %@", entry[@"relativePath"], deleteMessage);
             }
         }
         [self.history insertObject:historyItem atIndex:0];
