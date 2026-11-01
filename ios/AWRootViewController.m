@@ -17,6 +17,7 @@
 @property(nonatomic, strong) AWFieldView *serverField;
 @property(nonatomic, strong) AWFieldView *accountField;
 @property(nonatomic, strong) AWFieldView *passwordField;
+@property(nonatomic, strong) AWFieldView *webUIField;
 @property(nonatomic, strong) AWChecklistView *checklist;
 @property(nonatomic, strong) AWDynamicButton *testButton;
 @property(nonatomic, strong) AWDynamicButton *startButton;
@@ -215,11 +216,18 @@
                                                      secure:YES
                                                keyboardType:UIKeyboardTypeDefault];
     self.passwordField.textField.returnKeyType = UIReturnKeyDone;
+    self.webUIField = [[AWFieldView alloc] initWithTitle:@"资料库地址（可选）"
+                                             placeholder:@"http://NAS-IP:3000/"
+                                                  secure:NO
+                                            keyboardType:UIKeyboardTypeURL];
+    self.webUIField.textField.returnKeyType = UIReturnKeyDone;
+    [self.webUIField setHintText:@"只用于打开声册 WebUI 查看录音/转写/待办；留空则从 WebDAV 地址推导。"];
+    [self.webUIField.textField addTarget:self action:@selector(webUIChanged:) forControlEvents:UIControlEventEditingChanged];
     [self.serverField.textField addTarget:self action:@selector(fieldChanged:) forControlEvents:UIControlEventEditingChanged];
     [self.accountField.textField addTarget:self action:@selector(fieldChanged:) forControlEvents:UIControlEventEditingChanged];
     [self.passwordField.textField addTarget:self action:@selector(fieldChanged:) forControlEvents:UIControlEventEditingChanged];
 
-    UIStackView *fields = [[UIStackView alloc] initWithArrangedSubviews:@[ self.serverField, self.accountField, self.passwordField ]];
+    UIStackView *fields = [[UIStackView alloc] initWithArrangedSubviews:@[ self.serverField, self.accountField, self.passwordField, self.webUIField ]];
     fields.axis = UILayoutConstraintAxisVertical;
     fields.spacing = 15.0;
     [self.stack addArrangedSubview:fields];
@@ -521,6 +529,7 @@
     self.serverField.textField.text = self.config.server ?: @"";
     self.accountField.textField.text = self.config.username ?: @"";
     self.passwordField.textField.text = @"";
+    self.webUIField.textField.text = self.config.webUIURL ?: @"";
     self.savedPassword = [AWPasswordStore loadPassword] ?: @"";
     self.config.password = self.savedPassword;
     if (self.savedPassword.length) {
@@ -544,6 +553,7 @@
     draft.username = self.accountField.textField.text ?: @"";
     draft.watchPath = self.draftFolder ?: @"";
     draft.deleteAfterUpload = self.deleteSwitch.isOn;
+    draft.webUIURL = self.webUIField.textField.text ?: @"";
     [draft saveLocal];
 }
 
@@ -555,12 +565,18 @@
 }
 
 - (void)openServerLibrary {
-    NSString *raw = self.serverField.textField.text ?: @"";
-    if (raw.length == 0) raw = self.config.server ?: @"";
     NSString *error = nil;
-    NSURL *url = AWWebUIURLFromServer(raw, &error);
+    NSString *webUI = [self.webUIField.textField.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSURL *url = nil;
+    if (webUI.length) {
+        url = AWWebUIURLFromString(webUI, &error);
+    } else {
+        NSString *raw = self.serverField.textField.text ?: @"";
+        if (raw.length == 0) raw = self.config.server ?: @"";
+        url = AWWebUIURLFromServer(raw, &error);
+    }
     if (!url) {
-        [AWToastView showMessage:(error ?: @"请先填写 HTTPS 服务器地址") inView:self.view];
+        [AWToastView showMessage:(error ?: @"请先填写服务器或资料库地址") inView:self.view];
         return;
     }
     SFSafariViewController *browser = [[SFSafariViewController alloc] initWithURL:url];
@@ -568,6 +584,11 @@
     browser.preferredControlTintColor = AWAmberColor();
     browser.preferredBarTintColor = AWPaperColor();
     [self presentViewController:browser animated:YES completion:nil];
+}
+
+- (void)webUIChanged:(UITextField *)field {
+    if (self.suppressFieldChange) return;
+    [self saveDraftConfiguration];
 }
 
 - (void)deleteSwitchChanged:(UISwitch *)sender {
@@ -604,8 +625,10 @@
     if (![dictionary isKindOfClass:NSDictionary.class]) return;
     if (self.daemonConfigLoaded && !force) return;
     AWConfig *remote = [AWConfig configFromDaemonDictionary:dictionary];
+    NSString *localWebUI = self.webUIField.textField.text.length ? self.webUIField.textField.text : (self.config.webUIURL ?: @"");
     BOOL hasRemoteConfig = remote.server.length > 0 || remote.watchPath.length > 0 || remote.hasPassword;
     if (hasRemoteConfig) {
+        remote.webUIURL = localWebUI;
         self.config = remote;
         self.config.password = @"";
         self.draftFolder = remote.watchPath ?: self.draftFolder;

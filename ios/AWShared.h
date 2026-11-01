@@ -49,6 +49,7 @@ FOUNDATION_EXPORT NSURL * _Nullable AWBaseURLFromString(NSString *raw, NSString 
 FOUNDATION_EXPORT NSURL * _Nullable AWURLByAppendingRelativePath(NSURL *baseURL, NSString *relativePath);
 /// WebUI root for the Shengce server, derived by removing a trailing /dav component.
 FOUNDATION_EXPORT NSURL * _Nullable AWWebUIURLFromServer(NSString *raw, NSString * _Nullable * _Nullable error);
+FOUNDATION_EXPORT NSURL * _Nullable AWWebUIURLFromString(NSString *raw, NSString * _Nullable * _Nullable error);
 FOUNDATION_EXPORT NSString *AWPercentEncodedPathComponent(NSString *component);
 FOUNDATION_EXPORT NSString *AWDisplayPath(NSString *path);
 

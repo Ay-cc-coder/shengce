@@ -217,6 +217,36 @@ NSURL *AWBaseURLFromString(NSString *raw, NSString **error) {
     return url;
 }
 
+NSURL *AWWebUIURLFromString(NSString *raw, NSString **error) {
+    NSString *trimmed = [raw stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (trimmed.length == 0) {
+        if (error) *error = @"请填写资料库地址";
+        return nil;
+    }
+    NSURLComponents *components = [NSURLComponents componentsWithString:trimmed];
+    if (!components || components.host.length == 0) {
+        if (error) *error = @"资料库地址格式不正确";
+        return nil;
+    }
+    if (![components.scheme.lowercaseString isEqualToString:@"http"] &&
+        ![components.scheme.lowercaseString isEqualToString:@"https"]) {
+        if (error) *error = @"资料库地址需要以 http:// 或 https:// 开头";
+        return nil;
+    }
+    if (components.user.length || components.password.length) {
+        if (error) *error = @"请不要把账号密码写进资料库地址";
+        return nil;
+    }
+    components.query = nil;
+    components.fragment = nil;
+    NSURL *url = components.URL;
+    if (!url) {
+        if (error) *error = @"资料库地址格式不正确";
+        return nil;
+    }
+    return url;
+}
+
 NSURL *AWWebUIURLFromServer(NSString *raw, NSString **error) {
     NSURL *base = AWBaseURLFromString(raw, error);
     if (!base) return nil;
