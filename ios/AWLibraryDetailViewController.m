@@ -3,7 +3,7 @@
 #import "AWComponents.h"
 #import "AWShared.h"
 #import "AWTheme.h"
-#import <AVKit/AVKit.h>
+#import <AVFoundation/AVFoundation.h>
 
 static NSString *AWDetailDate(NSString *value) {
     if (![value isKindOfClass:NSString.class] || value.length == 0) return @"";
@@ -25,7 +25,7 @@ static NSString *AWTimecode(double seconds) {
     return [NSString stringWithFormat:@"%02ld:%02ld", (long)(total / 60), (long)(total % 60)];
 }
 
-@interface AWLibraryDetailViewController ()
+@interface AWLibraryDetailViewController () <AVAudioPlayerDelegate>
 @property(nonatomic, strong) NSDictionary *item;
 @property(nonatomic, copy) NSString *baseURL;
 @property(nonatomic, strong) AWLibraryClient *client;
@@ -40,6 +40,14 @@ static NSString *AWTimecode(double seconds) {
 @property(nonatomic, strong) UIActivityIndicatorView *spinner;
 @property(nonatomic, strong) NSDictionary *detail;
 @property(nonatomic, assign) BOOL downloading;
+@property(nonatomic, strong) AVAudioPlayer *audioPlayer;
+@property(nonatomic, strong) NSTimer *progressTimer;
+@property(nonatomic, strong) UIView *playerPanel;
+@property(nonatomic, strong) UISlider *progressSlider;
+@property(nonatomic, strong) UILabel *currentTimeLabel;
+@property(nonatomic, strong) UILabel *durationLabel;
+@property(nonatomic, assign) BOOL seeking;
+@property(nonatomic, assign) BOOL wasPlayingBeforeSeek;
 @end
 
 @implementation AWLibraryDetailViewController
@@ -51,10 +59,6 @@ static NSString *AWTimecode(double seconds) {
         _baseURL = [baseURL copy] ?: @"";
     }
     return self;
-}
-
-- (void)dealloc {
-    [_client cancel];
 }
 
 - (void)viewDidLoad {
@@ -138,8 +142,58 @@ static NSString *AWTimecode(double seconds) {
     header.axis = UILayoutConstraintAxisVertical;
     header.spacing = 10;
     [self.stack addArrangedSubview:header];
-    [self.stack setCustomSpacing:24 afterView:header];
+    [self.stack setCustomSpacing:10 afterView:header];
+    [self buildPlayerPanel];
     [self updateMeta];
+}
+
+- (void)buildPlayerPanel {
+    self.playerPanel = [UIView new];
+    self.playerPanel.translatesAutoresizingMaskIntoConstraints = NO;
+    self.playerPanel.backgroundColor = [AWAmberColor() colorWithAlphaComponent:0.055];
+    self.playerPanel.layer.cornerRadius = 14;
+    self.playerPanel.layer.cornerCurve = kCACornerCurveContinuous;
+    self.playerPanel.layer.borderWidth = 1;
+    self.playerPanel.layer.borderColor = [AWAmberColor() colorWithAlphaComponent:0.25].CGColor;
+    self.playerPanel.hidden = YES;
+
+    self.progressSlider = [UISlider new];
+    self.progressSlider.translatesAutoresizingMaskIntoConstraints = NO;
+    self.progressSlider.minimumValue = 0;
+    self.progressSlider.maximumValue = 1;
+    self.progressSlider.value = 0;
+    self.progressSlider.minimumTrackTintColor = AWAmberColor();
+    self.progressSlider.maximumTrackTintColor = AWRuleColor();
+    self.progressSlider.thumbTintColor = AWAmberColor();
+    [self.progressSlider addTarget:self action:@selector(sliderTouchDown) forControlEvents:UIControlEventTouchDown];
+    [self.progressSlider addTarget:self action:@selector(sliderChanged) forControlEvents:UIControlEventValueChanged];
+    [self.progressSlider addTarget:self action:@selector(sliderTouchUp) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
+    self.currentTimeLabel = [UILabel new];
+    self.currentTimeLabel.text = @"00:00";
+    self.currentTimeLabel.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightMedium];
+    self.currentTimeLabel.textColor = AWMutedColor();
+    self.durationLabel = [UILabel new];
+    self.durationLabel.text = @"--:--";
+    self.durationLabel.font = [UIFont monospacedDigitSystemFontOfSize:12 weight:UIFontWeightRegular];
+    self.durationLabel.textColor = AWMutedColor();
+    self.durationLabel.textAlignment = NSTextAlignmentRight;
+
+    UIStackView *times = [[UIStackView alloc] initWithArrangedSubviews:@[ self.currentTimeLabel, self.durationLabel ]];
+    times.axis = UILayoutConstraintAxisHorizontal;
+    times.distribution = UIStackViewDistributionFillEqually;
+    UIStackView *content = [[UIStackView alloc] initWithArrangedSubviews:@[ self.progressSlider, times ]];
+    content.translatesAutoresizingMaskIntoConstraints = NO;
+    content.axis = UILayoutConstraintAxisVertical;
+    content.spacing = 4;
+    [self.playerPanel addSubview:content];
+    [NSLayoutConstraint activateConstraints:@[
+        [content.leadingAnchor constraintEqualToAnchor:self.playerPanel.leadingAnchor constant:14],
+        [content.trailingAnchor constraintEqualToAnchor:self.playerPanel.trailingAnchor constant:-14],
+        [content.topAnchor constraintEqualToAnchor:self.playerPanel.topAnchor constant:10],
+        [content.bottomAnchor constraintEqualToAnchor:self.playerPanel.bottomAnchor constant:-8],
+    ]];
+    [self.stack addArrangedSubview:self.playerPanel];
+    [self.stack setCustomSpacing:22 afterView:self.playerPanel];
 }
 
 - (void)updateMeta {
@@ -271,6 +325,10 @@ static NSString *AWTimecode(double seconds) {
 }
 
 - (void)playTapped {
+    if (self.audioPlayer) {
+        [self togglePlayback];
+        return;
+    }
     if (self.downloading) return;
     self.downloading = YES;
     self.playButton.enabled = NO;
@@ -281,7 +339,9 @@ static NSString *AWTimecode(double seconds) {
     NSString *suffix = name.pathExtension.length ? name.pathExtension : @"mp3";
     NSString *destination = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"aw-library-%@.%@", fileID, suffix]];
     if ([[NSFileManager defaultManager] fileExistsAtPath:destination]) {
-        [self playFileAtPath:destination];
+        self.downloading = NO;
+        self.playButton.enabled = YES;
+        [self preparePlayerAtPath:destination];
         return;
     }
     __weak typeof(self) weakSelf = self;
@@ -290,22 +350,118 @@ static NSString *AWTimecode(double seconds) {
         if (!self) return;
         self.downloading = NO;
         self.playButton.enabled = YES;
-        [self.playButton setTitle:@"播放录音" forState:UIControlStateNormal];
+        [self updatePlayerButton];
         if (!success) {
             [AWToastView showMessage:error.localizedDescription ?: @"无法下载音频" inView:self.view];
             return;
         }
-        [self playFileAtPath:destination];
+        [self preparePlayerAtPath:destination];
     }];
 }
 
-- (void)playFileAtPath:(NSString *)path {
-    AVPlayerViewController *player = [AVPlayerViewController new];
-    player.player = [AVPlayer playerWithURL:[NSURL fileURLWithPath:path]];
-    player.modalPresentationStyle = UIModalPresentationFullScreen;
-    [self presentViewController:player animated:YES completion:^{
-        [player.player play];
+- (void)preparePlayerAtPath:(NSString *)path {
+    NSError *sessionError = nil;
+    AVAudioSession *session = AVAudioSession.sharedInstance;
+    [session setCategory:AVAudioSessionCategoryPlayback mode:AVAudioSessionModeSpokenAudio options:0 error:&sessionError];
+    [session setActive:YES error:&sessionError];
+
+    NSError *error = nil;
+    self.audioPlayer = [[AVAudioPlayer alloc] initWithContentsOfURL:[NSURL fileURLWithPath:path] error:&error];
+    if (!self.audioPlayer) {
+        [AWToastView showMessage:error.localizedDescription ?: @"这个音频无法播放" inView:self.view];
+        return;
+    }
+    self.audioPlayer.delegate = self;
+    self.audioPlayer.volume = 1.0;
+    [self.audioPlayer prepareToPlay];
+
+    self.playerPanel.hidden = NO;
+    self.progressSlider.maximumValue = MAX(1.0, self.audioPlayer.duration);
+    self.progressSlider.value = 0;
+    self.currentTimeLabel.text = @"00:00";
+    self.durationLabel.text = [self timeString:self.audioPlayer.duration];
+    [self startProgressTimer];
+    [self.audioPlayer play];
+    [self updatePlayerButton];
+}
+
+- (void)startProgressTimer {
+    [self.progressTimer invalidate];
+    __weak typeof(self) weakSelf = self;
+    self.progressTimer = [NSTimer timerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *timer) {
+        typeof(self) self = weakSelf;
+        if (!self || !self.audioPlayer) return;
+        if (self.seeking) return;
+        double duration = self.audioPlayer.duration;
+        if (duration > 0) {
+            self.progressSlider.maximumValue = duration;
+            self.durationLabel.text = [self timeString:duration];
+        }
+        double current = self.audioPlayer.currentTime;
+        self.progressSlider.value = current;
+        self.currentTimeLabel.text = [self timeString:current];
+        [self updatePlayerButton];
     }];
+    [[NSRunLoop mainRunLoop] addTimer:self.progressTimer forMode:NSRunLoopCommonModes];
+}
+
+- (void)togglePlayback {
+    if (self.audioPlayer.isPlaying) {
+        [self.audioPlayer pause];
+    } else {
+        [self.audioPlayer play];
+    }
+    [self updatePlayerButton];
+}
+
+- (void)updatePlayerButton {
+    if (!self.audioPlayer) return;
+    BOOL playing = self.audioPlayer.isPlaying;
+    [self.playButton setTitle:(playing ? @"暂停" : @"播放") forState:UIControlStateNormal];
+    [self.playButton setImage:AWIcon(playing ? @"pause.fill" : @"play.fill", 15, UIFontWeightSemibold) forState:UIControlStateNormal];
+}
+
+- (NSString *)timeString:(NSTimeInterval)seconds {
+    NSInteger total = MAX(0, (NSInteger)seconds);
+    return [NSString stringWithFormat:@"%02ld:%02ld", (long)(total / 60), (long)(total % 60)];
+}
+
+- (void)sliderTouchDown {
+    self.seeking = YES;
+    self.wasPlayingBeforeSeek = self.audioPlayer.isPlaying;
+    [self.audioPlayer pause];
+}
+
+- (void)sliderChanged {
+    self.currentTimeLabel.text = [self timeString:self.progressSlider.value];
+}
+
+- (void)sliderTouchUp {
+    if (!self.audioPlayer) {
+        self.seeking = NO;
+        return;
+    }
+    self.audioPlayer.currentTime = self.progressSlider.value;
+    self.currentTimeLabel.text = [self timeString:self.progressSlider.value];
+    self.seeking = NO;
+    if (self.wasPlayingBeforeSeek) [self.audioPlayer play];
+    [self updatePlayerButton];
+}
+
+- (void)audioPlayerDidFinishPlaying:(AVAudioPlayer *)player successfully:(BOOL)flag {
+    [self.progressTimer invalidate];
+    self.progressTimer = nil;
+    player.currentTime = 0;
+    self.progressSlider.value = 0;
+    self.currentTimeLabel.text = @"00:00";
+    [self updatePlayerButton];
+}
+
+- (void)dealloc {
+    [_progressTimer invalidate];
+    [_audioPlayer stop];
+    [_client cancel];
+    [[AVAudioSession sharedInstance] setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
 }
 
 @end

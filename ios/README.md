@@ -13,23 +13,23 @@
 ## 安装
 
 GitHub 仓库：<https://github.com/Ay-cc-coder/shengce>  
-最新 Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.12>
+最新 Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.13>
 
 ### 安装包
 
-[com.liseng.audiowatch_1.0.12_iphoneos-arm64e.deb](packages/com.liseng.audiowatch_1.0.12_iphoneos-arm64e.deb)
+[com.liseng.audiowatch_1.0.13_iphoneos-arm64e.deb](packages/com.liseng.audiowatch_1.0.13_iphoneos-arm64e.deb)
 
-SHA-256：`0c192c74ca1c4dd9ab490fedd78938547374a0cc2ae4856c526ebd97c0bd891a`
+SHA-256：`22e852b493e3ef61f5f8d7a0429b2277f01b8453c5bdaf0af25fde6bb9730062`
 
 在 Sileo / Zebra / Filza 中安装上面的 `.deb`。
 
 或 SSH：
 
 ```bash
-scp -P 2222 packages/com.liseng.audiowatch_1.0.12_iphoneos-arm64e.deb \
+scp -P 2222 packages/com.liseng.audiowatch_1.0.13_iphoneos-arm64e.deb \
   root@<device>:/var/tmp/
 ssh -p 2222 root@<device> \
-  'dpkg -i /var/tmp/com.liseng.audiowatch_1.0.12_iphoneos-arm64e.deb'
+  'dpkg -i /var/tmp/com.liseng.audiowatch_1.0.13_iphoneos-arm64e.deb'
 ```
 
 安装后桌面出现“录音监控”图标。包内含：
@@ -82,7 +82,7 @@ App 会保留你填写的服务器、账号、文件夹和密码；测试遗留�
 
 - 录音列表：标题、联系人、时间、时长、待办数量。
 - 录音详情：摘要、要点、逐句对话转写、相关待办。
-- 播放：音频由守护进程下载后在本机播放，不需要 App 具备外网权限。
+- 播放：音频由守护进程下载后在本机播放；点击后详情页下方展开进度条，可拖动跳转到任意位置，不需要 App 具备外网权限。
 - 待办列表：未完成/已完成，左滑可切换完成状态。
 - 首次输入**声册管理员密码**，保存在本机；之后打开自动登录。
 
@@ -105,7 +105,7 @@ App 会保留你填写的服务器、账号、文件夹和密码；测试遗留�
 iOS 端位于声册仓库的 `ios/` 目录：
 
 - 仓库：<https://github.com/Ay-cc-coder/shengce>
-- Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.12>
+- Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.13>
 
 后续发版（在仓库根目录执行）：
 
@@ -113,8 +113,8 @@ iOS 端位于声册仓库的 `ios/` 目录：
 git add ios/
 git commit -m "release: 录音监控 1.0.7"
 git push origin main
-git tag ios-v1.0.12
-git push origin ios-v1.0.12
+git tag ios-v1.0.13
+git push origin ios-v1.0.13
 ```
 
 推送 `ios-v*` 标签后，根目录的 [`.github/workflows/ios-release.yml`](../.github/workflows/ios-release.yml) 会自动创建 Release 并附上 `ios/packages/*.deb`。更完整的说明见 [docs/PUBLISH.md](docs/PUBLISH.md)。

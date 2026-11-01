@@ -16,7 +16,7 @@ APPLICATION_NAME := AudioWatch
 AudioWatch_FILES := AppMain.m AppDelegate.m SceneDelegate.m \
 	AWRootViewController.m AWFolderBrowserViewController.m AWActivityViewController.m \
 	AWComponents.m AWTheme.m AWConfig.m AWPasswordStore.m AWDaemonClient.m AWShared.m AWLibraryClient.m AWLibraryViewController.m AWLibraryDetailViewController.m
-AudioWatch_FRAMEWORKS := UIKit Foundation Security SystemConfiguration AVKit AVFoundation
+AudioWatch_FRAMEWORKS := UIKit Foundation Security SystemConfiguration AVFoundation
 AudioWatch_CFLAGS := -fobjc-arc -fmodules-cache-path=$(THEOS_PROJECT_DIR)/.modulecache -Wno-deprecated-declarations -Wno-unused-parameter
 AudioWatch_CODESIGN_FLAGS := -Sentitlements.plist
 AudioWatch_RESOURCE_DIRS := Resources
