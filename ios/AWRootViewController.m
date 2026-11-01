@@ -8,7 +8,7 @@
 #import "AWShared.h"
 #import "AWTheme.h"
 #import "AWWebDAVClient.h"
-#import <SafariServices/SafariServices.h>
+#import "AWLibraryViewController.h"
 
 @interface AWRootViewController () <AWFolderBrowserDelegate, UITextFieldDelegate>
 @property(nonatomic, strong) UIScrollView *scrollView;
@@ -216,12 +216,12 @@
                                                      secure:YES
                                                keyboardType:UIKeyboardTypeDefault];
     self.passwordField.textField.returnKeyType = UIReturnKeyDone;
-    self.webUIField = [[AWFieldView alloc] initWithTitle:@"资料库地址（可选）"
+    self.webUIField = [[AWFieldView alloc] initWithTitle:@"资料库地址"
                                              placeholder:@"http://NAS-IP:3000/"
                                                   secure:NO
                                             keyboardType:UIKeyboardTypeURL];
     self.webUIField.textField.returnKeyType = UIReturnKeyDone;
-    [self.webUIField setHintText:@"只用于打开声册 WebUI 查看录音/转写/待办；留空则从 WebDAV 地址推导。"];
+    [self.webUIField setHintText:@"用于读取服务器上的录音、转写和待办；留空则从 WebDAV 地址推导。"];
     [self.webUIField.textField addTarget:self action:@selector(webUIChanged:) forControlEvents:UIControlEventEditingChanged];
     [self.serverField.textField addTarget:self action:@selector(fieldChanged:) forControlEvents:UIControlEventEditingChanged];
     [self.accountField.textField addTarget:self action:@selector(fieldChanged:) forControlEvents:UIControlEventEditingChanged];
@@ -579,11 +579,13 @@
         [AWToastView showMessage:(error ?: @"请先填写服务器或资料库地址") inView:self.view];
         return;
     }
-    SFSafariViewController *browser = [[SFSafariViewController alloc] initWithURL:url];
-    browser.dismissButtonStyle = SFSafariViewControllerDismissButtonStyleClose;
-    browser.preferredControlTintColor = AWAmberColor();
-    browser.preferredBarTintColor = AWPaperColor();
-    [self presentViewController:browser animated:YES completion:nil];
+    AWLibraryViewController *library = [[AWLibraryViewController alloc] initWithBaseURL:url.absoluteString];
+    if (self.navigationController) {
+        [self.navigationController pushViewController:library animated:YES];
+    } else {
+        UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:library];
+        [self presentViewController:navigation animated:YES completion:nil];
+    }
 }
 
 - (void)webUIChanged:(UITextField *)field {

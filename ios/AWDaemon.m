@@ -116,6 +116,9 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
 @property(nonatomic, strong) dispatch_source_t retryTimer;
 @property(nonatomic, strong) dispatch_source_t listenSource;
 @property(nonatomic, strong) dispatch_queue_t apiQueue;
+@property(nonatomic, strong) NSURLSession *librarySession;
+@property(nonatomic, copy) NSString *libraryBaseURL;
+@property(nonatomic, copy) NSString *libraryCookie;
 @property(nonatomic, assign) int listenFD;
 @property(nonatomic, assign) BOOL retryScheduled;
 @property(nonatomic, assign) BOOL configReloadScheduled;
@@ -131,6 +134,12 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
     self = [super init];
     if (self) {
         _stateQueue = dispatch_queue_create("com.liseng.audiowatch.daemon.state", DISPATCH_QUEUE_SERIAL);
+        NSURLSessionConfiguration *libraryConfig = [NSURLSessionConfiguration ephemeralSessionConfiguration];
+        libraryConfig.timeoutIntervalForRequest = 60.0;
+        libraryConfig.timeoutIntervalForResource = 600.0;
+        libraryConfig.HTTPCookieStorage = nil;
+        libraryConfig.URLCache = nil;
+        _librarySession = [NSURLSession sessionWithConfiguration:libraryConfig];
         _apiQueue = dispatch_queue_create("com.liseng.audiowatch.daemon.api", DISPATCH_QUEUE_SERIAL);
         _listenFD = -1;
         dispatch_queue_set_specific(_stateQueue, "com.liseng.audiowatch.daemon.key",
@@ -1203,6 +1212,246 @@ static void AWReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
 }
 
 
+#pragma mark - Shengce library proxy
+
+- (NSString *)libraryBaseURLFromRaw:(NSString *)raw error:(NSString **)error {
+    NSURL *url = AWWebUIURLFromString(raw, error);
+    if (!url) return nil;
+    NSURLComponents *components = [NSURLComponents componentsWithURL:url resolvingAgainstBaseURL:NO];
+    NSString *path = components.path ?: @"/";
+    NSMutableArray<NSString *> *parts = [[path componentsSeparatedByString:@"/"] mutableCopy];
+    NSInteger last = (NSInteger)parts.count - 1;
+    while (last >= 0 && parts[last].length == 0) last--;
+    if (last >= 0 && [parts[last].lowercaseString isEqualToString:@"dav"]) {
+        [parts removeObjectsInRange:NSMakeRange((NSUInteger)last, parts.count - (NSUInteger)last)];
+    }
+    NSString *normalized = [parts componentsJoinedByString:@"/"];
+    if (![normalized hasPrefix:@"/"]) normalized = [@"/" stringByAppendingString:normalized];
+    if (![normalized hasSuffix:@"/"]) normalized = [normalized stringByAppendingString:@"/"];
+    components.path = normalized;
+    components.query = nil;
+    components.fragment = nil;
+    NSString *result = components.URL.absoluteString;
+    return result;
+}
+
+- (NSString *)libraryCookieFromResponse:(NSHTTPURLResponse *)response {
+    if (![response isKindOfClass:NSHTTPURLResponse.class]) return nil;
+    for (id key in response.allHeaderFields) {
+        if (![[key description].lowercaseString isEqualToString:@"set-cookie"]) continue;
+        id value = response.allHeaderFields[key];
+        NSArray *values = [value isKindOfClass:NSArray.class] ? value : @[ value ];
+        for (id cookie in values) {
+            NSString *text = [cookie isKindOfClass:NSString.class] ? cookie : [cookie description];
+            NSRange range = [text rangeOfString:@"shengce_session="];
+            if (range.location == NSNotFound) continue;
+            NSString *tail = [text substringFromIndex:range.location];
+            NSRange semicolon = [tail rangeOfString:@";"];
+            if (semicolon.location != NSNotFound) tail = [tail substringToIndex:semicolon.location];
+            return tail;
+        }
+    }
+    return nil;
+}
+
+- (void)libraryLoginWithBaseURL:(NSString *)baseURL
+                       password:(NSString *)password
+                     completion:(void (^)(BOOL success, NSString *message))completion {
+    if (self.librarySession == nil) {
+        if (completion) completion(NO, @"资料库网络会话不可用");
+        return;
+    }
+    NSString *error = nil;
+    NSString *base = [self libraryBaseURLFromRaw:baseURL error:&error];
+    if (!base) {
+        if (completion) completion(NO, error ?: @"资料库地址无效");
+        return;
+    }
+    NSURL *url = [NSURL URLWithString:[base stringByAppendingString:@"api/auth/login"]];
+    if (!url) {
+        if (completion) completion(NO, @"资料库登录地址无效");
+        return;
+    }
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:25.0];
+    request.HTTPMethod = @"POST";
+    [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
+    request.HTTPBody = [NSJSONSerialization dataWithJSONObject:@{ @"password": password ?: @"" } options:0 error:nil];
+    __weak typeof(self) weakSelf = self;
+    [[self.librarySession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *networkError) {
+        typeof(self) self = weakSelf;
+        if (!self) return;
+        if (networkError) {
+            if (completion) completion(NO, networkError.localizedDescription ?: @"无法连接声册服务器");
+            return;
+        }
+        NSInteger status = [(NSHTTPURLResponse *)response statusCode];
+        NSDictionary *json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        if (status >= 200 && status < 300) {
+            NSString *cookie = [self libraryCookieFromResponse:(NSHTTPURLResponse *)response];
+            @synchronized(self) {
+                self.libraryBaseURL = base;
+                self.libraryCookie = cookie ?: @"";
+            }
+            if (completion) completion(YES, @"已连接资料库");
+            return;
+        }
+        NSString *message = [json isKindOfClass:NSDictionary.class] && [json[@"detail"] isKindOfClass:NSString.class]
+            ? json[@"detail"] : [NSString stringWithFormat:@"登录失败（HTTP %ld）", (long)status];
+        if (completion) completion(NO, message ?: @"资料库登录失败");
+    }] resume];
+}
+
+- (void)libraryJSONAtPath:(NSString *)relativePath
+                   method:(NSString *)method
+                     body:(NSDictionary *)body
+               completion:(void (^)(NSDictionary *data, NSInteger status, NSString *message))completion {
+    NSString *base = nil;
+    NSString *cookie = nil;
+    @synchronized(self) {
+        base = self.libraryBaseURL;
+        cookie = self.libraryCookie;
+    }
+    if (base.length == 0 || cookie.length == 0) {
+        if (completion) completion(nil, 401, @"请先登录声册资料库");
+        return;
+    }
+    NSString *relative = relativePath;
+    while ([relative hasPrefix:@"/"]) relative = [relative substringFromIndex:1];
+    NSURL *url = [NSURL URLWithString:[base stringByAppendingString:relative]];
+    if (!url) {
+        if (completion) completion(nil, 400, @"资料库请求地址无效");
+        return;
+    }
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:40.0];
+    request.HTTPMethod = method ?: @"GET";
+    [request setValue:cookie forHTTPHeaderField:@"Cookie"];
+    [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
+    if (body) {
+        request.HTTPBody = [NSJSONSerialization dataWithJSONObject:body options:0 error:nil];
+        [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
+    }
+    [[self.librarySession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *networkError) {
+        if (networkError) {
+            if (completion) completion(nil, 502, networkError.localizedDescription ?: @"无法连接声册服务器");
+            return;
+        }
+        NSInteger status = [(NSHTTPURLResponse *)response statusCode];
+        NSDictionary *json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        if (status >= 200 && status < 300 && [json isKindOfClass:NSDictionary.class]) {
+            if (completion) completion(json, 200, nil);
+            return;
+        }
+        if (status == 401) {
+            @synchronized(self) { self.libraryCookie = @""; }
+        }
+        NSString *message = [json isKindOfClass:NSDictionary.class] && [json[@"detail"] isKindOfClass:NSString.class]
+            ? json[@"detail"] : [NSString stringWithFormat:@"资料库请求失败（HTTP %ld）", (long)status];
+        if (completion) completion(nil, status, message ?: @"资料库请求失败");
+    }] resume];
+}
+
+- (void)sendFileAtPath:(NSString *)path contentType:(NSString *)contentType fd:(int)fd {
+    NSData *data = [NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil];
+    if (!data) {
+        [self sendAPIResponse:fd status:404 object:@{ @"ok": @NO, @"error": @"音频缓存不可用" }];
+        return;
+    }
+    NSString *head = [NSString stringWithFormat:@"HTTP/1.1 200 OK\r\nContent-Type: %@\r\nContent-Length: %lu\r\nAccept-Ranges: none\r\nConnection: close\r\n\r\n",
+                      contentType ?: @"application/octet-stream", (unsigned long)data.length];
+    NSData *headerData = [head dataUsingEncoding:NSUTF8StringEncoding];
+    const uint8_t *headerCursor = headerData.bytes;
+    NSUInteger headerRemaining = headerData.length;
+    while (headerRemaining > 0) {
+        ssize_t written = send(fd, headerCursor, headerRemaining, 0);
+        if (written > 0) {
+            headerCursor += written;
+            headerRemaining -= (NSUInteger)written;
+        } else if (written < 0 && errno == EINTR) {
+            continue;
+        } else {
+            close(fd);
+            return;
+        }
+    }
+    const uint8_t *cursor = data.bytes;
+    NSUInteger remaining = data.length;
+    while (remaining > 0) {
+        ssize_t written = send(fd, cursor, remaining, 0);
+        if (written > 0) {
+            cursor += written;
+            remaining -= (NSUInteger)written;
+        } else if (written < 0 && errno == EINTR) {
+            continue;
+        } else {
+            break;
+        }
+    }
+    close(fd);
+}
+
+- (void)serveLibraryAudioID:(NSString *)fileID fd:(int)fd {
+    NSCharacterSet *allowed = [NSCharacterSet characterSetWithCharactersInString:@"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_"];
+    if (fileID.length == 0 || fileID.length > 80 ||
+        [fileID rangeOfCharacterFromSet:allowed.invertedSet].location != NSNotFound) {
+        [self sendAPIResponse:fd status:400 object:@{ @"ok": @NO, @"error": @"音频标识无效" }];
+        return;
+    }
+    NSString *base = nil;
+    NSString *cookie = nil;
+    @synchronized(self) {
+        base = self.libraryBaseURL;
+        cookie = self.libraryCookie;
+    }
+    if (base.length == 0 || cookie.length == 0) {
+        [self sendAPIResponse:fd status:401 object:@{ @"ok": @NO, @"error": @"请先登录声册资料库" }];
+        return;
+    }
+    NSString *cacheDirectory = [AWStateDirectory stringByAppendingPathComponent:@"library-audio"];
+    AWEnsureDirectory(cacheDirectory, 0755);
+    NSString *cachePath = [cacheDirectory stringByAppendingPathComponent:fileID];
+    if ([[NSFileManager defaultManager] fileExistsAtPath:cachePath]) {
+        [self sendFileAtPath:cachePath contentType:@"application/octet-stream" fd:fd];
+        return;
+    }
+    NSURL *url = [NSURL URLWithString:[base stringByAppendingFormat:@"api/recordings/%@/audio", fileID]];
+    NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:url cachePolicy:NSURLRequestReloadIgnoringLocalCacheData timeoutInterval:120.0];
+    [request setValue:cookie forHTTPHeaderField:@"Cookie"];
+    __block NSString *downloadError = nil;
+    __block NSInteger downloadStatus = 0;
+    dispatch_semaphore_t semaphore = dispatch_semaphore_create(0);
+    NSURLSessionDownloadTask *task = [self.librarySession downloadTaskWithRequest:request completionHandler:^(NSURL *location, NSURLResponse *response, NSError *error) {
+        downloadStatus = [(NSHTTPURLResponse *)response statusCode];
+        if (error) {
+            downloadError = error.localizedDescription ?: @"音频下载失败";
+        } else if (downloadStatus < 200 || downloadStatus >= 300 || !location) {
+            downloadError = [NSString stringWithFormat:@"音频下载失败（HTTP %ld）", (long)downloadStatus];
+        } else {
+            NSString *temporary = [cacheDirectory stringByAppendingPathComponent:[NSString stringWithFormat:@".%@.%@", fileID, NSUUID.UUID.UUIDString]];
+            NSError *moveError = nil;
+            if (![[NSFileManager defaultManager] moveItemAtURL:location toURL:[NSURL fileURLWithPath:temporary] error:&moveError]) {
+                downloadError = moveError.localizedDescription ?: @"无法保存音频缓存";
+            } else {
+                [[NSFileManager defaultManager] removeItemAtPath:cachePath error:nil];
+                if (![[NSFileManager defaultManager] moveItemAtPath:temporary toPath:cachePath error:&moveError]) {
+                    downloadError = moveError.localizedDescription ?: @"无法保存音频缓存";
+                }
+            }
+        }
+        dispatch_semaphore_signal(semaphore);
+    }];
+    [task resume];
+    if (dispatch_semaphore_wait(semaphore, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(300 * NSEC_PER_SEC))) != 0) {
+        [task cancel];
+        downloadError = @"音频下载超时";
+    }
+    if (downloadError.length) {
+        [self sendAPIResponse:fd status:502 object:@{ @"ok": @NO, @"error": downloadError }];
+        return;
+    }
+    [self sendFileAtPath:cachePath contentType:@"application/octet-stream" fd:fd];
+}
+
 #pragma mark - Loopback API
 
 - (void)startAPIServer {
@@ -1254,7 +1503,10 @@ static void AWReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
             int one = 1;
             setsockopt(client, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof(one));
 #endif
-            [self handleAPIClient:client];
+            int clientFD = client;
+            dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_DEFAULT, 0), ^{
+                [self handleAPIClient:clientFD];
+            });
         }
     });
     dispatch_source_set_cancel_handler(source, ^{
@@ -1477,6 +1729,80 @@ static void AWReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
                 @"status": [self composeStatus],
             }];
         });
+        return;
+    }
+    if ([method isEqualToString:@"POST"] && [path isEqualToString:@"/v1/library/login"]) {
+        NSString *baseURL = [body[@"baseURL"] isKindOfClass:NSString.class] ? body[@"baseURL"] : @"";
+        NSString *password = [body[@"password"] isKindOfClass:NSString.class] ? body[@"password"] : @"";
+        if (password.length == 0) {
+            [self sendAPIResponse:fd status:400 object:@{ @"ok": @NO, @"error": @"请输入声册管理员密码" }];
+            return;
+        }
+        [self libraryLoginWithBaseURL:baseURL password:password completion:^(BOOL success, NSString *message) {
+            [self sendAPIResponse:fd status:(success ? 200 : 401) object:@{ @"ok": @(success), @"error": success ? @"" : (message ?: @"登录失败"), @"baseURL": [self.libraryBaseURL isKindOfClass:NSString.class] ? self.libraryBaseURL : @"" }];
+        }];
+        return;
+    }
+    if ([method isEqualToString:@"GET"] && [path isEqualToString:@"/v1/library/recordings"]) {
+        [self libraryJSONAtPath:@"api/recordings?page=1&page_size=100&sort=recorded" method:@"GET" body:nil completion:^(NSDictionary *data, NSInteger status, NSString *message) {
+            if (!data) {
+                [self sendAPIResponse:fd status:(status == 401 ? 401 : 502) object:@{ @"ok": @NO, @"error": message ?: @"无法读取录音列表" }];
+                return;
+            }
+            [self sendAPIResponse:fd status:200 object:@{ @"ok": @YES, @"data": data }];
+        }];
+        return;
+    }
+    if ([method isEqualToString:@"GET"] && [path isEqualToString:@"/v1/library/actions"]) {
+        [self libraryJSONAtPath:@"api/actions?status=all" method:@"GET" body:nil completion:^(NSDictionary *data, NSInteger status, NSString *message) {
+            if (!data) {
+                [self sendAPIResponse:fd status:(status == 401 ? 401 : 502) object:@{ @"ok": @NO, @"error": message ?: @"无法读取待办" }];
+                return;
+            }
+            [self sendAPIResponse:fd status:200 object:@{ @"ok": @YES, @"data": data }];
+        }];
+        return;
+    }
+    if ([method isEqualToString:@"GET"] && [path hasPrefix:@"/v1/library/recordings/"]) {
+        NSString *fileID = [path substringFromIndex:@"/v1/library/recordings/".length];
+        fileID = fileID.stringByRemovingPercentEncoding ?: fileID;
+        if (fileID.length == 0) {
+            [self sendAPIResponse:fd status:400 object:@{ @"ok": @NO, @"error": @"缺少录音标识" }];
+            return;
+        }
+        NSString *relative = [NSString stringWithFormat:@"api/recordings/%@", AWPercentEncodedPathComponent(fileID)];
+        [self libraryJSONAtPath:relative method:@"GET" body:nil completion:^(NSDictionary *data, NSInteger status, NSString *message) {
+            if (!data) {
+                [self sendAPIResponse:fd status:(status == 401 ? 401 : 502) object:@{ @"ok": @NO, @"error": message ?: @"无法读取录音详情" }];
+                return;
+            }
+            [self sendAPIResponse:fd status:200 object:@{ @"ok": @YES, @"data": data }];
+        }];
+        return;
+    }
+    if ([method isEqualToString:@"POST"] && [path hasPrefix:@"/v1/library/actions/"]) {
+        NSString *actionID = [path substringFromIndex:@"/v1/library/actions/".length];
+        actionID = actionID.stringByRemovingPercentEncoding ?: actionID;
+        if (actionID.length == 0) {
+            [self sendAPIResponse:fd status:400 object:@{ @"ok": @NO, @"error": @"缺少待办标识" }];
+            return;
+        }
+        NSMutableDictionary *payload = [NSMutableDictionary dictionary];
+        if (body[@"done"] != nil) payload[@"done"] = @([body[@"done"] boolValue]);
+        NSString *relative = [NSString stringWithFormat:@"api/actions/%@", AWPercentEncodedPathComponent(actionID)];
+        [self libraryJSONAtPath:relative method:@"PATCH" body:payload completion:^(NSDictionary *data, NSInteger status, NSString *message) {
+            if (!data) {
+                [self sendAPIResponse:fd status:(status == 401 ? 401 : 502) object:@{ @"ok": @NO, @"error": message ?: @"无法更新待办" }];
+                return;
+            }
+            [self sendAPIResponse:fd status:200 object:@{ @"ok": @YES, @"data": data }];
+        }];
+        return;
+    }
+    if ([method isEqualToString:@"GET"] && [path hasPrefix:@"/v1/library/audio/"]) {
+        NSString *fileID = [path substringFromIndex:@"/v1/library/audio/".length];
+        fileID = fileID.stringByRemovingPercentEncoding ?: fileID;
+        [self serveLibraryAudioID:fileID fd:fd];
         return;
     }
     [self sendAPIResponse:fd status:404 object:@{ @"ok": @NO, @"error": @"接口不存在" }];

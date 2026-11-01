@@ -13,23 +13,23 @@
 ## 安装
 
 GitHub 仓库：<https://github.com/Ay-cc-coder/shengce>  
-最新 Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.10>
+最新 Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.12>
 
 ### 安装包
 
-[com.liseng.audiowatch_1.0.10_iphoneos-arm64e.deb](packages/com.liseng.audiowatch_1.0.10_iphoneos-arm64e.deb)
+[com.liseng.audiowatch_1.0.12_iphoneos-arm64e.deb](packages/com.liseng.audiowatch_1.0.12_iphoneos-arm64e.deb)
 
-SHA-256：`9310476f05eb91c9b21dd9a270202328f79971b688e67a78460ffa45172017b1`
+SHA-256：`0c192c74ca1c4dd9ab490fedd78938547374a0cc2ae4856c526ebd97c0bd891a`
 
 在 Sileo / Zebra / Filza 中安装上面的 `.deb`。
 
 或 SSH：
 
 ```bash
-scp -P 2222 packages/com.liseng.audiowatch_1.0.10_iphoneos-arm64e.deb \
+scp -P 2222 packages/com.liseng.audiowatch_1.0.12_iphoneos-arm64e.deb \
   root@<device>:/var/tmp/
 ssh -p 2222 root@<device> \
-  'dpkg -i /var/tmp/com.liseng.audiowatch_1.0.10_iphoneos-arm64e.deb'
+  'dpkg -i /var/tmp/com.liseng.audiowatch_1.0.12_iphoneos-arm64e.deb'
 ```
 
 安装后桌面出现“录音监控”图标。包内含：
@@ -76,15 +76,17 @@ App 会保留你填写的服务器、账号、文件夹和密码；测试遗留�
 - 已上传的记录可以手动“删除本地文件”，服务器副本保留；较早的历史记录也可以删除。
 - 首页“上传成功后删除本地文件”默认关闭；停止监控后可开启。开启后只有服务器确认写入成功才会删除本地文件，适合在服务器归档后释放手机空间。
 
-## 服务器资料库
+## 服务器资料库（App 内原生）
 
-首页的“服务器资料库”按钮会在 App 内打开声册的移动 WebUI。连接区新增“资料库地址（可选）”：
+首页的“服务器资料库”会进入 App 内的原生页面，不再打开浏览器或 WebUI：
 
-- 留空时从 WebDAV 地址推导；WebDAV 地址以 `/dav/` 结尾会自动去掉 `/dav`。
-- 如果打开后只显示 `is a collection`，说明打开的是 WebDAV 根，不是声册 WebUI。请填写实际 WebUI 地址，例如 `http://NAS-IP:3000/` 或声册反代后的首页地址。
-- 资料库地址只用于查看，不影响 WebDAV 上传；支持 HTTP/HTTPS 局域网地址。
+- 录音列表：标题、联系人、时间、时长、待办数量。
+- 录音详情：摘要、要点、逐句对话转写、相关待办。
+- 播放：音频由守护进程下载后在本机播放，不需要 App 具备外网权限。
+- 待办列表：未完成/已完成，左滑可切换完成状态。
+- 首次输入**声册管理员密码**，保存在本机；之后打开自动登录。
 
-首次使用声册管理员密码登录；登录状态由 Safari 保存。之后可以直接试听已上传录音、查看转写/摘要/待办，不需要在 App 里重复实现一套界面。
+“资料库地址”填声册 WebUI/API 的根地址，例如 `http://NAS-IP:3000/`。不要填 WebDAV 的 `/dav/` 地址；如果只看到 `is a collection`，说明填的是 WebDAV 根，不是声册首页。
 
 ## 文件规则
 
@@ -103,7 +105,7 @@ App 会保留你填写的服务器、账号、文件夹和密码；测试遗留�
 iOS 端位于声册仓库的 `ios/` 目录：
 
 - 仓库：<https://github.com/Ay-cc-coder/shengce>
-- Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.10>
+- Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.12>
 
 后续发版（在仓库根目录执行）：
 
@@ -111,8 +113,8 @@ iOS 端位于声册仓库的 `ios/` 目录：
 git add ios/
 git commit -m "release: 录音监控 1.0.7"
 git push origin main
-git tag ios-v1.0.10
-git push origin ios-v1.0.10
+git tag ios-v1.0.12
+git push origin ios-v1.0.12
 ```
 
 推送 `ios-v*` 标签后，根目录的 [`.github/workflows/ios-release.yml`](../.github/workflows/ios-release.yml) 会自动创建 Release 并附上 `ios/packages/*.deb`。更完整的说明见 [docs/PUBLISH.md](docs/PUBLISH.md)。
