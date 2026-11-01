@@ -13,23 +13,23 @@
 ## 安装
 
 GitHub 仓库：<https://github.com/Ay-cc-coder/shengce>  
-最新 Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.7>
+最新 Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.8>
 
 ### 安装包
 
-[com.liseng.audiowatch_1.0.7_iphoneos-arm64e.deb](packages/com.liseng.audiowatch_1.0.7_iphoneos-arm64e.deb)
+[com.liseng.audiowatch_1.0.8_iphoneos-arm64e.deb](packages/com.liseng.audiowatch_1.0.8_iphoneos-arm64e.deb)
 
-SHA-256：`bbae23c8421a72b5929013ab96452bc6fef60bec01033ccb6dde874f4cfffc80`
+SHA-256：`a061dabe1f90d500b74fc127970727964880007f51b0c567b438a93fb589ed50`
 
 在 Sileo / Zebra / Filza 中安装上面的 `.deb`。
 
 或 SSH：
 
 ```bash
-scp -P 2222 packages/com.liseng.audiowatch_1.0.7_iphoneos-arm64e.deb \
+scp -P 2222 packages/com.liseng.audiowatch_1.0.8_iphoneos-arm64e.deb \
   root@<device>:/var/tmp/
 ssh -p 2222 root@<device> \
-  'dpkg -i /var/tmp/com.liseng.audiowatch_1.0.7_iphoneos-arm64e.deb'
+  'dpkg -i /var/tmp/com.liseng.audiowatch_1.0.8_iphoneos-arm64e.deb'
 ```
 
 安装后桌面出现“录音监控”图标。包内含：
@@ -73,7 +73,7 @@ App 会保留你填写的服务器、账号、文件夹和密码；测试遗留�
 - 在“全部记录”里点按一行，或点右侧信息按钮/左滑，可以**重试**或**移出上传队列**。
 - 重试会重新检查原路径，并按文件名在监控文件夹中寻找同名文件；仍找不到时可以移出队列。
 - 移出队列只清理上传任务，不会删除本地文件。
-- 已上传的记录可以手动“删除本地文件”，服务器副本保留。
+- 已上传的记录可以手动“删除本地文件”，服务器副本保留；较早的历史记录也可以删除。
 - 首页“上传成功后删除本地文件”默认关闭；停止监控后可开启。开启后只有服务器确认写入成功才会删除本地文件，适合在服务器归档后释放手机空间。
 
 ## 服务器资料库
@@ -99,7 +99,7 @@ App 会保留你填写的服务器、账号、文件夹和密码；测试遗留�
 iOS 端位于声册仓库的 `ios/` 目录：
 
 - 仓库：<https://github.com/Ay-cc-coder/shengce>
-- Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.7>
+- Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.8>
 
 后续发版（在仓库根目录执行）：
 
@@ -107,8 +107,8 @@ iOS 端位于声册仓库的 `ios/` 目录：
 git add ios/
 git commit -m "release: 录音监控 1.0.7"
 git push origin main
-git tag ios-v1.0.7
-git push origin ios-v1.0.7
+git tag ios-v1.0.8
+git push origin ios-v1.0.8
 ```
 
 推送 `ios-v*` 标签后，根目录的 [`.github/workflows/ios-release.yml`](../.github/workflows/ios-release.yml) 会自动创建 Release 并附上 `ios/packages/*.deb`。更完整的说明见 [docs/PUBLISH.md](docs/PUBLISH.md)。

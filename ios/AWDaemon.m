@@ -586,7 +586,17 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
         return NO;
     }
     NSDictionary *ledger = self.ledger[path];
-    if (!ledger) {
+    BOOL uploaded = (ledger != nil);
+    if (!uploaded) {
+        for (NSDictionary *item in self.history) {
+            if ([item[@"relativePath"] isEqualToString:relativePath] &&
+                [item[@"status"] isEqualToString:@"uploaded"]) {
+                uploaded = YES;
+                break;
+            }
+        }
+    }
+    if (!uploaded) {
         if (message) *message = @"只有已经上传成功的文件才能删除本地副本";
         return NO;
     }
