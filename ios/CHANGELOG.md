@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.15
+
+- 修复 TrollStore 安装报 181（Failed to add app to icon cache）：移除没有 `Assets.car` 却声明的 `CFBundleIconName`，改用散装 PNG 图标，并补充 iPad 图标。
+- 上传、后台保活和资料库逻辑与 1.0.14 相同。
+
 ## 1.0.14
 
 - 安装包从 RootHide `.deb` 改为独立 TrollStore `.ipa`，不再安装 root 守护进程。

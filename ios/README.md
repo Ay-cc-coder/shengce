@@ -17,9 +17,9 @@ Release 页面：<https://github.com/Ay-cc-coder/shengce/releases>
 
 ### 安装包
 
-[com.liseng.audiowatch_1.0.14.ipa](packages/com.liseng.audiowatch_1.0.14.ipa)
+[com.liseng.audiowatch_1.0.15.ipa](packages/com.liseng.audiowatch_1.0.15.ipa)
 
-SHA-256：`33301ec6dc8d688e123d3c947545df7d2c56b4b18fb74a047d2e3c3031bdeca4`
+SHA-256：`551306eb495289abba7ee10867177be44c241a7ca8ec7b1d36732d713f361e81`
 
 需要 **iOS 15+** 和 **TrollStore**。
 
@@ -115,10 +115,10 @@ iOS 端位于声册仓库的 `ios/` 目录：
 
 ```bash
 git add ios/
-git commit -m "release: 录音监控 1.0.14 (IPA)"
+git commit -m "release: 录音监控 1.0.15 (IPA)"
 git push origin main
-git tag ios-v1.0.14
-git push origin ios-v1.0.14
+git tag ios-v1.0.15
+git push origin ios-v1.0.15
 ```
 
 推送 `ios-v*` 标签后，根目录的 [`.github/workflows/ios-release.yml`](../.github/workflows/ios-release.yml) 会自动创建 Release 并附上 `ios/packages/*.ipa`。更完整的说明见 [docs/PUBLISH.md](docs/PUBLISH.md)。
@@ -162,6 +162,7 @@ MIT，见 [LICENSE](LICENSE)。如果你希望使用 GPL 或其他许可证，�
 | --- | --- |
 | 首页提示“后台服务未连接” | 重新打开 App；确认没有旧 deb 的守护进程异常占用端口 |
 | 首页提示“旧版 root 守护进程运行中” | 在 Sileo / Zebra 里卸载旧版「录音监控」deb，再重新打开 App |
+| TrollStore 安装报 181 / Failed to add app to icon cache | 先确认旧版「录音监控」deb 已完全卸载并重启 SpringBoard；使用 1.0.15 或更新版本。若仍失败，请提供 iOS 版本和 TrollStore 版本 |
 | 后台运行一段时间后停止 | 确认没有从多任务界面强制结束 App；iOS 可能回收后台进程，重新打开后自动恢复 |
 | 资料库连接失败但 WebDAV 可用 | 在系统设置中允许本 App 使用本地网络；确认填写的是声册首页地址而不是 `/dav/` |
 | 测试提示“HTTPS 证书验证失败” | 使用受信任证书；不支持自签名证书绕过 |
@@ -184,4 +185,4 @@ MIT，见 [LICENSE](LICENSE)。如果你希望使用 GPL 或其他许可证，�
 - 关闭 App 后守护进程继续：通过。
 - 浅色、深色、文件夹浏览器、全部记录：截图见 `docs/screenshots/`。
 
-1.0.14 IPA 的编译、打包、arm64 架构、Info.plist、entitlements 已在构建环境检查；**真机上的 TrollStore 安装、后台保活、联网与文件夹权限仍待实机验证**。
+1.0.14 IPA 首次安装时在 TrollStore 报 181（Failed to add app to icon cache）。1.0.15 移除了没有 `Assets.car` 却声明的 `CFBundleIconName`，补充了 iPad 图标，其余逻辑不变。1.0.15 的编译、打包、arm64 架构、Info.plist、entitlements 已在构建环境检查；**真机上的 TrollStore 安装、后台保活、联网与文件夹权限仍待实机验证**。

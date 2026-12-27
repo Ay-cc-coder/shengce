@@ -17,9 +17,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.14</string>
+	<string>1.0.15</string>
 	<key>CFBundleVersion</key>
-	<string>14</string>
+	<string>15</string>
 	<key>CFBundleIconFiles</key>
 	<array>
 		<string>AppIcon20x20</string>
@@ -37,8 +37,22 @@
 			<array>
 				<string>AppIcon60x60</string>
 			</array>
-			<key>CFBundleIconName</key>
-			<string>AppIcon</string>
+		</dict>
+	</dict>
+	<key>CFBundleIconFiles~ipad</key>
+	<array>
+		<string>AppIcon76x76</string>
+		<string>AppIcon83.5x83.5</string>
+	</array>
+	<key>CFBundleIcons~ipad</key>
+	<dict>
+		<key>CFBundlePrimaryIcon</key>
+		<dict>
+			<key>CFBundleIconFiles</key>
+			<array>
+				<string>AppIcon76x76</string>
+				<string>AppIcon83.5x83.5</string>
+			</array>
 		</dict>
 	</dict>
 	<key>LSRequiresIPhoneOS</key>
