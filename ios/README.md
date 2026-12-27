@@ -17,9 +17,9 @@ Release 页面：<https://github.com/Ay-cc-coder/shengce/releases>
 
 ### 安装包
 
-[com.liseng.audiowatch.standalone_1.0.17.ipa](packages/com.liseng.audiowatch.standalone_1.0.17.ipa)
+[com.liseng.audiowatch.standalone_1.0.18.ipa](packages/com.liseng.audiowatch.standalone_1.0.18.ipa)
 
-SHA-256：`525e4ec421dfaac21b74166950b1a9308d39631c322c339fb2a6a8421ddc55eb`
+SHA-256：`408090cfafa006ef6e6b09ff43be2c9ec1b96aca8e00d131034822365da3f40d`
 
 需要 **iOS 15+** 和 **TrollStore**。
 
@@ -117,10 +117,10 @@ iOS 端位于声册仓库的 `ios/` 目录：
 
 ```bash
 git add ios/
-git commit -m "release: 录音监控 1.0.17 (IPA)"
+git commit -m "release: 录音监控 1.0.18 (IPA)"
 git push origin main
-git tag ios-v1.0.17
-git push origin ios-v1.0.17
+git tag ios-v1.0.18
+git push origin ios-v1.0.18
 ```
 
 推送 `ios-v*` 标签后，根目录的 [`.github/workflows/ios-release.yml`](../.github/workflows/ios-release.yml) 会自动创建 Release 并附上 `ios/packages/*.ipa`。更完整的说明见 [docs/PUBLISH.md](docs/PUBLISH.md)。
@@ -135,6 +135,7 @@ make package FINALPACKAGE=1
 ```
 
 - 需要 Theos 与 iPhoneOS SDK；不再需要 RootHide Theos 或越狱环境。`THEOS` 默认 `~/theos`，可用 `make THEOS=/path/to/theos` 覆盖。
+- App 图标已使用标准 asset catalog：源目录是 [`AppIcon.xcassets`](AppIcon.xcassets)，编译产物是 `Resources/Assets.car`。修改图标后，在 macOS 上运行 `tools/compile_assets.sh` 重新生成 `Assets.car`；普通构建会直接使用已提交的 `Assets.car`。
 - 刻意使用 `-j1`：Theos 的递归 make 在并行模式下可能死锁。
 - 架构为 `arm64`；`PACKAGE_FORMAT := ipa` 写在 Makefile 中，`make package` 产物是 `ios/packages/com.liseng.audiowatch_<version>.ipa`。
 - 需要用 `entitlements.plist` 对 App 做伪签名（Theos 已配置 `AudioWatch_CODESIGN_FLAGS`），安装前不要用普通证书重签。
@@ -187,4 +188,4 @@ MIT，见 [LICENSE](LICENSE)。如果你希望使用 GPL 或其他许可证，�
 - 关闭 App 后守护进程继续：通过。
 - 浅色、深色、文件夹浏览器、全部记录：截图见 `docs/screenshots/`。
 
-1.0.14 IPA 首次安装时在 TrollStore 报 181（Failed to add app to icon cache）。1.0.15 移除了没有 `Assets.car` 却声明的 `CFBundleIconName`；1.0.16 补全了主图标列表，并移除了 `no-container` 权限，改用标准 App 容器注册；1.0.17 换用新的 Bundle ID `com.liseng.audiowatch.standalone` 以避开旧注册记录。上传、后台保活和资料库逻辑不变。1.0.17 的编译、打包、arm64 架构、Info.plist、entitlements 已在构建环境检查；**真机上的 TrollStore 安装、后台保活、联网与文件夹权限仍待实机验证**。
+1.0.14 IPA 首次安装时在 TrollStore 报 181（Failed to add app to icon cache）。1.0.15 移除了没有 `Assets.car` 却声明的 `CFBundleIconName`；1.0.16 补全了主图标列表，并移除了 `no-container` 权限，改用标准 App 容器注册；1.0.17 换用新的 Bundle ID `com.liseng.audiowatch.standalone`；1.0.18 补上了真正的 `Assets.car`（由 `AppIcon.xcassets` 编译）。上传、后台保活和资料库逻辑不变。1.0.18 的编译、打包、arm64 架构、Info.plist、Assets.car、entitlements 已在构建环境检查；**真机上的 TrollStore 安装、后台保活、联网与文件夹权限仍待实机验证**。

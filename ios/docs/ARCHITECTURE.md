@@ -97,3 +97,4 @@ make package FINALPACKAGE=1
 - `Makefile` 中 `PACKAGE_FORMAT := ipa`，产物在 `ios/packages/`，文件名由 `ios/control` 的 Package 和 Version 决定。
 - 架构为 `arm64`；App 以 `entitlements.plist` 做伪签名。
 - `Info.plist` 必须保留 `UIBackgroundModes: audio`、`CFBundleSupportedPlatforms`、`MinimumOSVersion` 等 IPA 安装所需字段。
+- App 图标源目录为 `ios/AppIcon.xcassets`，由 Xcode 的 `actool` 编译成 `ios/Resources/Assets.car`；Info.plist 通过 `CFBundleIconName=AppIcon` 引用它，同时保留散装 PNG 后备。

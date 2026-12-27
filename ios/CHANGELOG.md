@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.18
+
+- 按标准 Xcode IPA 结构补充 App 图标资源目录 `AppIcon.xcassets`，编译生成 `Resources/Assets.car`，并在 Info.plist 中使用 `CFBundleIconName=AppIcon`；保留散装 PNG 作为后备。
+- 继续使用 Bundle ID `com.liseng.audiowatch.standalone`、标准容器注册和 1.0.16 的权限配置。
+- 上传、后台保活和资料库逻辑不变。
+
 ## 1.0.17
 
 - 修复 TrollStore 安装报 181（Failed to add app to icon cache）：Bundle ID 从 `com.liseng.audiowatch` 改为 `com.liseng.audiowatch.standalone`，避开旧 deb、失败安装留下的 LaunchServices 注册记录。
