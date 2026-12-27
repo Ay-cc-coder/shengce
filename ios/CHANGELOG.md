@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.16
+
+- 继续修复 TrollStore 安装报 181（Failed to add app to icon cache）：补全 `CFBundleIcons` 主图标列表，移除顶层旧图标键，补充 `UIPrerenderedIcon` 和 `CFBundleSignature`。
+- 移除 App 的 `no-container` 权限，改用标准 App 容器注册；`no-sandbox`、文件绝对路径读写和网络权限保留。
+- 上传、后台保活和资料库逻辑与 1.0.15 相同。
+
 ## 1.0.15
 
 - 修复 TrollStore 安装报 181（Failed to add app to icon cache）：移除没有 `Assets.car` 却声明的 `CFBundleIconName`，改用散装 PNG 图标，并补充 iPad 图标。

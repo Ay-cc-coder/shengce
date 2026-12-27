@@ -79,7 +79,7 @@ AudioWatch.app (mobile，TrollStore 伪签名)
 ## 路径与权限
 
 - 数据目录仍是 `/var/mobile/Library/Preferences/com.liseng.audiowatch/`，与旧版 deb 共用；卸载旧 deb 后配置和队列可以继续使用。
-- App 通过 `entitlements.plist` 声明 `no-sandbox`、`no-container`、`skip-library-validation`、网络客户端/服务端以及文件绝对路径读写权限。TrollStore 安装会保留这些权限；普通证书重签会丢失它们。
+- App 通过 `entitlements.plist` 声明 `no-sandbox`、`skip-library-validation`、网络客户端/服务端以及文件绝对路径读写权限；它使用标准 App 容器注册，不再声明 `no-container`。TrollStore 安装会保留这些权限；普通证书重签会丢失它们。
 - 旧版 RootHide 环境里 App 直连网络曾返回 `EHOSTUNREACH`，当时由 root 守护进程代理网络。独立 IPA 面向普通 App 安装环境，网络由 App 自己发起，因此首次访问局域网时会出现系统“本地网络”权限提示。
 - 旧 root 守护进程与 App 内服务共用 `47821` 端口。两者同时存在时只有一个能监听，另一个保持空闲；不要期望它们同时工作。
 

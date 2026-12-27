@@ -37,7 +37,7 @@ iOS 端位于声册仓库的 `ios/` 目录：
 
 ```bash
 git add ios/
-git commit -m "release: 录音监控 1.0.15 (IPA)"
+git commit -m "release: 录音监控 1.0.16 (IPA)"
 git push origin main
 ```
 
@@ -53,8 +53,8 @@ git diff --cached | grep -iE 'password|secret|token' || true
 ## 3. 打标签并发布
 
 ```bash
-git tag ios-v1.0.15
-git push origin ios-v1.0.15
+git tag ios-v1.0.16
+git push origin ios-v1.0.16
 ```
 
 推送 `ios-v*` 标签后，[`.github/workflows/ios-release.yml`](../../.github/workflows/ios-release.yml) 会自动创建 Release，并把 `ios/packages/*.ipa` 作为附件。
@@ -63,7 +63,7 @@ git push origin ios-v1.0.15
 
 如果不想用 Actions，也可以在 GitHub 页面：
 
-**Releases → Draft a new release → 选择/创建 tag `ios-v1.0.15` → 上传 `ios/packages/com.liseng.audiowatch_1.0.15.ipa` → Publish release**。
+**Releases → Draft a new release → 选择/创建 tag `ios-v1.0.16` → 上传 `ios/packages/com.liseng.audiowatch_1.0.16.ipa` → Publish release**。
 
 > 服务器镜像使用 `v*` 标签，iOS 使用 `ios-v*` 标签，两者不会互相触发。
 

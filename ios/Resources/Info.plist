@@ -17,44 +17,43 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>1.0.15</string>
+	<string>1.0.16</string>
 	<key>CFBundleVersion</key>
-	<string>15</string>
-	<key>CFBundleIconFiles</key>
-	<array>
-		<string>AppIcon20x20</string>
-		<string>AppIcon29x29</string>
-		<string>AppIcon40x40</string>
-		<string>AppIcon60x60</string>
-		<string>AppIcon76x76</string>
-		<string>AppIcon83.5x83.5</string>
-	</array>
+	<string>16</string>
 	<key>CFBundleIcons</key>
 	<dict>
 		<key>CFBundlePrimaryIcon</key>
 		<dict>
 			<key>CFBundleIconFiles</key>
 			<array>
+				<string>AppIcon20x20</string>
+				<string>AppIcon29x29</string>
+				<string>AppIcon40x40</string>
 				<string>AppIcon60x60</string>
 			</array>
+			<key>UIPrerenderedIcon</key>
+			<true/>
 		</dict>
 	</dict>
-	<key>CFBundleIconFiles~ipad</key>
-	<array>
-		<string>AppIcon76x76</string>
-		<string>AppIcon83.5x83.5</string>
-	</array>
 	<key>CFBundleIcons~ipad</key>
 	<dict>
 		<key>CFBundlePrimaryIcon</key>
 		<dict>
 			<key>CFBundleIconFiles</key>
 			<array>
+				<string>AppIcon20x20</string>
+				<string>AppIcon29x29</string>
+				<string>AppIcon40x40</string>
+				<string>AppIcon60x60</string>
 				<string>AppIcon76x76</string>
 				<string>AppIcon83.5x83.5</string>
 			</array>
+			<key>UIPrerenderedIcon</key>
+			<true/>
 		</dict>
 	</dict>
+	<key>CFBundleSignature</key>
+	<string>????</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>CFBundleSupportedPlatforms</key>
