@@ -17,13 +17,15 @@ Release 页面：<https://github.com/Ay-cc-coder/shengce/releases>
 
 ### 安装包
 
-[com.liseng.audiowatch_1.0.16.ipa](packages/com.liseng.audiowatch_1.0.16.ipa)
+[com.liseng.audiowatch.standalone_1.0.17.ipa](packages/com.liseng.audiowatch.standalone_1.0.17.ipa)
 
-SHA-256：`86c78aec1ae92e8c87825f724eacc97f38352b556ccdcef8e55a7d868e1a30e2`
+SHA-256：`525e4ec421dfaac21b74166950b1a9308d39631c322c339fb2a6a8421ddc55eb`
 
 需要 **iOS 15+** 和 **TrollStore**。
 
 在 TrollStore 里打开或分享这个 `.ipa` 安装。App 需要读取 `/var/mobile` 下的通话录音、语音备忘录等目录，因此保留了 `no-sandbox` 等权限；普通个人证书或 AltStore / SideStore 重签不会保留这些权限，文件夹会无法访问。
+
+从 1.0.17 起 IPA 的 Bundle ID 是 `com.liseng.audiowatch.standalone`，用于避开旧 deb 及早期 IPA 在 LaunchServices 中遗留的 `com.liseng.audiowatch` 注册记录。App 内的共享配置目录仍然是 `/var/mobile/Library/Preferences/com.liseng.audiowatch/`，已有的 WebDAV 地址、文件夹、密码和上传队列会继续使用；App 本机保存的资料库管理员密码可能需要重新输入一次。
 
 ### 从旧版 deb 升级
 
@@ -115,10 +117,10 @@ iOS 端位于声册仓库的 `ios/` 目录：
 
 ```bash
 git add ios/
-git commit -m "release: 录音监控 1.0.16 (IPA)"
+git commit -m "release: 录音监控 1.0.17 (IPA)"
 git push origin main
-git tag ios-v1.0.16
-git push origin ios-v1.0.16
+git tag ios-v1.0.17
+git push origin ios-v1.0.17
 ```
 
 推送 `ios-v*` 标签后，根目录的 [`.github/workflows/ios-release.yml`](../.github/workflows/ios-release.yml) 会自动创建 Release 并附上 `ios/packages/*.ipa`。更完整的说明见 [docs/PUBLISH.md](docs/PUBLISH.md)。
@@ -185,4 +187,4 @@ MIT，见 [LICENSE](LICENSE)。如果你希望使用 GPL 或其他许可证，�
 - 关闭 App 后守护进程继续：通过。
 - 浅色、深色、文件夹浏览器、全部记录：截图见 `docs/screenshots/`。
 
-1.0.14 IPA 首次安装时在 TrollStore 报 181（Failed to add app to icon cache）。1.0.15 移除了没有 `Assets.car` 却声明的 `CFBundleIconName`；1.0.16 补全了主图标列表，并移除了 `no-container` 权限，改用标准 App 容器注册。上传、后台保活和资料库逻辑不变。1.0.16 的编译、打包、arm64 架构、Info.plist、entitlements 已在构建环境检查；**真机上的 TrollStore 安装、后台保活、联网与文件夹权限仍待实机验证**。
+1.0.14 IPA 首次安装时在 TrollStore 报 181（Failed to add app to icon cache）。1.0.15 移除了没有 `Assets.car` 却声明的 `CFBundleIconName`；1.0.16 补全了主图标列表，并移除了 `no-container` 权限，改用标准 App 容器注册；1.0.17 换用新的 Bundle ID `com.liseng.audiowatch.standalone` 以避开旧注册记录。上传、后台保活和资料库逻辑不变。1.0.17 的编译、打包、arm64 架构、Info.plist、entitlements 已在构建环境检查；**真机上的 TrollStore 安装、后台保活、联网与文件夹权限仍待实机验证**。

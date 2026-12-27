@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.17
+
+- 修复 TrollStore 安装报 181（Failed to add app to icon cache）：Bundle ID 从 `com.liseng.audiowatch` 改为 `com.liseng.audiowatch.standalone`，避开旧 deb、失败安装留下的 LaunchServices 注册记录。
+- 共享配置目录仍是 `/var/mobile/Library/Preferences/com.liseng.audiowatch/`，已有 WebDAV 配置和队列继续使用。
+- 图标、容器化注册和后台逻辑沿用 1.0.16。
+
 ## 1.0.16
 
 - 继续修复 TrollStore 安装报 181（Failed to add app to icon cache）：补全 `CFBundleIcons` 主图标列表，移除顶层旧图标键，补充 `UIPrerenderedIcon` 和 `CFBundleSignature`。

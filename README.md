@@ -478,8 +478,8 @@ make package FINALPACKAGE=1
 发布 iOS 版本使用 `ios-v*` 标签，根目录的 [`ios-release.yml`](.github/workflows/ios-release.yml) 会自动创建 Release 并附上 `ios/packages/*.ipa`：
 
 ```bash
-git tag ios-v1.0.16
-git push origin ios-v1.0.16
+git tag ios-v1.0.17
+git push origin ios-v1.0.17
 ```
 
 ## API 一览
