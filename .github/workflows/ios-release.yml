@@ -17,11 +17,11 @@ jobs:
 
       - name: Verify package
         run: |
-          test -f ios/packages/*.deb
-          sha256sum ios/packages/*.deb
+          test -f ios/packages/*.ipa
+          sha256sum ios/packages/*.ipa
 
       - name: Create GitHub release
         uses: softprops/action-gh-release@v2
         with:
-          files: ios/packages/*.deb
+          files: ios/packages/*.ipa
           generate_release_notes: true

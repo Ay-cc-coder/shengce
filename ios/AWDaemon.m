@@ -1,12 +1,13 @@
 #import <Foundation/Foundation.h>
 #import <SystemConfiguration/SystemConfiguration.h>
+#import "AWBackgroundKeeper.h"
+#import "AWDaemon.h"
 #import "AWDirectoryWatcher.h"
 #import "AWShared.h"
 #import "AWUploader.h"
 #import "AWWebDAVClient.h"
 
 #include <notify.h>
-#include <signal.h>
 #include <unistd.h>
 #include <sys/stat.h>
 #include <sys/event.h>
@@ -70,7 +71,7 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
     return item;
 }
 
-@interface AWDaemon : NSObject <AWDirectoryWatcherDelegate>
+@interface AWDaemon () <AWDirectoryWatcherDelegate>
 @property(nonatomic, strong) dispatch_queue_t stateQueue;
 @property(nonatomic, strong) AWDirectoryWatcher *watcher;
 @property(nonatomic, strong) AWUploader *uploader;
@@ -126,6 +127,8 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
 @property(nonatomic, assign) int rescanToken;
 @property(nonatomic, assign) BOOL registeredNotifications;
 - (void)handleReachabilityFlags:(SCNetworkReachabilityFlags)flags;
+- (BOOL)startAPIServer;
+- (void)activateAPIServer;
 @end
 
 @implementation AWDaemon
@@ -173,12 +176,16 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
 
 - (void)startOnQueue {
     AWEnsureSharedDirectories();
-    NSLog(@"[AudioWatch] daemon starting pid=%d", getpid());
+    if (![self startAPIServer]) {
+        NSLog(@"[AudioWatch] another service is already using the API port; staying idle");
+        return;
+    }
+    NSLog(@"[AudioWatch] in-process service starting pid=%d", getpid());
     [self loadStore];
     [self loadConfigOnQueue];
     [self setupConfigWatch];
     [self registerNotifications];
-    [self startAPIServer];
+    [self activateAPIServer];
     [self publishStatus];
 }
 
@@ -288,6 +295,7 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
 
 - (void)activateMonitoring {
     if (!self.enabled || !self.valid) return;
+    AWSetBackgroundMonitoring(YES);
     [self stopWatcherAndUploaderOnQueue];
     self.generation++;
     NSUInteger generation = self.generation;
@@ -315,6 +323,7 @@ static NSDictionary *AWHistoryItem(NSDictionary *entry, NSString *status, NSStri
 }
 
 - (void)stopMonitoringOnQueue {
+    AWSetBackgroundMonitoring(NO);
     [self stopWatcherAndUploaderOnQueue];
     self.generation++;
     self.uploading = NO;
@@ -1454,12 +1463,12 @@ static void AWReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
 
 #pragma mark - Loopback API
 
-- (void)startAPIServer {
-    if (self.listenFD >= 0) return;
+- (BOOL)startAPIServer {
+    if (self.listenFD >= 0) return YES;
     int fd = socket(AF_INET, SOCK_STREAM, 0);
     if (fd < 0) {
         NSLog(@"[AudioWatch] API socket failed: %s", strerror(errno));
-        return;
+        return NO;
     }
     int one = 1;
     setsockopt(fd, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
@@ -1476,14 +1485,20 @@ static void AWReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
     if (bind(fd, (struct sockaddr *)&address, sizeof(address)) != 0) {
         NSLog(@"[AudioWatch] API bind 127.0.0.1:%u failed: %s", AWAPIPort, strerror(errno));
         close(fd);
-        return;
+        return NO;
     }
     if (listen(fd, 8) != 0) {
         NSLog(@"[AudioWatch] API listen failed: %s", strerror(errno));
         close(fd);
-        return;
+        return NO;
     }
     self.listenFD = fd;
+    return YES;
+}
+
+- (void)activateAPIServer {
+    if (self.listenSource || self.listenFD < 0) return;
+    int fd = self.listenFD;
     dispatch_source_t source = dispatch_source_create(DISPATCH_SOURCE_TYPE_READ, (uintptr_t)fd, 0, self.apiQueue);
     __weak typeof(self) weakSelf = self;
     dispatch_source_set_event_handler(source, ^{
@@ -1912,13 +1927,3 @@ static void AWReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
 }
 
 @end
-
-int main(int argc, char *argv[]) {
-    @autoreleasepool {
-        signal(SIGPIPE, SIG_IGN);
-        AWDaemon *daemon = [AWDaemon new];
-        [daemon run];
-        dispatch_main();
-    }
-    return 0;
-}

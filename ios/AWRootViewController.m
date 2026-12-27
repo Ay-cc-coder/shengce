@@ -340,7 +340,7 @@
     self.runNoteLabel.adjustsFontForContentSizeCategory = YES;
     self.runNoteLabel.textColor = AWMutedColor();
     self.runNoteLabel.numberOfLines = 0;
-    self.runNoteLabel.text = @"开始后由后台守护进程继续运行，关闭或从后台划掉 App 也不会中断。上传完成后保持静默，不轮询文件夹。";
+    self.runNoteLabel.text = @"开始后由 App 内后台服务继续运行，退到后台时通过静音音频保持监听。强制结束 App 会停止，重新打开后自动恢复。上传完成后保持静默，不轮询文件夹。";
     [self.stack addArrangedSubview:self.runNoteLabel];
     [self.stack setCustomSpacing:30 afterView:self.runNoteLabel];
 
@@ -370,7 +370,8 @@
     self.daemonLabel.adjustsFontForContentSizeCategory = YES;
     self.daemonLabel.textColor = AWMutedColor();
     self.daemonLabel.textAlignment = NSTextAlignmentCenter;
-    self.daemonLabel.text = @"正在读取守护进程状态…";
+    self.daemonLabel.numberOfLines = 0;
+    self.daemonLabel.text = @"正在读取后台服务状态…";
     [self.stack addArrangedSubview:self.daemonLabel];
 
     UITapGestureRecognizer *tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(dismissKeyboard)];
@@ -486,7 +487,12 @@
 
 - (UIView *)buildLegacyBanner {
     NSString *oldDaemon = @"/Library/LaunchDaemons/com.iseng.webdavmp3sync.daemon.plist";
-    if (![NSFileManager.defaultManager fileExistsAtPath:oldDaemon]) return nil;
+    NSString *oldAudioWatchDaemon = @"/Library/LaunchDaemons/com.liseng.audiowatch.daemon.plist";
+    NSString *oldAudioWatchBinary = @"/usr/local/libexec/AudioWatchDaemon";
+    NSFileManager *fm = NSFileManager.defaultManager;
+    BOOL hasOldAudioWatch = [fm fileExistsAtPath:oldAudioWatchDaemon] || [fm fileExistsAtPath:oldAudioWatchBinary];
+    BOOL hasOldWebDAV = [fm fileExistsAtPath:oldDaemon];
+    if (!hasOldAudioWatch && !hasOldWebDAV) return nil;
     UIView *banner = [UIView new];
     banner.backgroundColor = [AWRustColor() colorWithAlphaComponent:0.08];
     banner.layer.cornerRadius = 12.0;
@@ -501,7 +507,9 @@
     label.font = AWFont(UIFontTextStyleCaption1, UIFontWeightMedium);
     label.textColor = AWRustColor();
     label.numberOfLines = 0;
-    label.text = @"检测到旧版 WebDAVMP3Sync 守护进程。建议先卸载旧插件，避免两个守护进程同时处理录音。";
+    label.text = hasOldAudioWatch
+        ? @"检测到旧版「录音监控」deb 的 root 守护进程。请先用 Sileo 或 Filza 卸载旧版 deb，再重新打开 App；否则仍会由旧守护进程处理上传。"
+        : @"检测到旧版 WebDAVMP3Sync 守护进程。建议先卸载旧插件，避免两个服务同时处理录音。";
     [banner addSubview:icon];
     [banner addSubview:label];
     [NSLayoutConstraint activateConstraints:@[
@@ -907,7 +915,7 @@
     self.showChecklist = YES;
     self.checklist.hidden = NO;
     [self.checklist reset];
-    [self.checklist setStage:AWTestStageAddress state:AWTestStepStateRunning detail:@"通过守护进程检查 HTTPS 地址"];
+    [self.checklist setStage:AWTestStageAddress state:AWTestStepStateRunning detail:@"通过后台服务检查 HTTPS 地址"];
     [self.testButton setTitle:@"测试中…" forState:UIControlStateNormal];
     self.testButton.enabled = NO;
     self.startButton.enabled = NO;
@@ -1203,7 +1211,7 @@
             self.daemonAlive = NO;
             [self updateMonitor];
             [self refreshActivity];
-            self.daemonLabel.text = @"守护进程未连接。请重新安装插件或重启设备。";
+            self.daemonLabel.text = @"后台服务未连接。请重新打开 App。";
             self.daemonLabel.textColor = AWRustColor();
             return;
         }
@@ -1241,7 +1249,14 @@
         [self refreshActivity];
         NSNumber *pidNumber = self.status[@"pid"];
         NSInteger pid = pidNumber.integerValue;
-        self.daemonLabel.text = pid > 0 ? [NSString stringWithFormat:@"守护进程运行中，PID %ld", (long)pid] : @"守护进程已连接。";
+        NSInteger ownPID = (NSInteger)NSProcessInfo.processInfo.processIdentifier;
+        if (pid == ownPID) {
+            self.daemonLabel.text = @"应用内后台服务运行中（无需 root 守护进程）";
+        } else if (pid > 0) {
+            self.daemonLabel.text = [NSString stringWithFormat:@"旧版 root 守护进程运行中（PID %ld）；请卸载旧版 deb 后重新打开 App", (long)pid];
+        } else {
+            self.daemonLabel.text = @"后台服务已连接。";
+        }
         self.daemonLabel.textColor = AWMutedColor();
     }];
 }
@@ -1278,12 +1293,12 @@
         networkText = @"未验证";
     } else if (!self.daemonAlive && !self.status.count) {
         stateText = @"正在启动";
-        detail = @"等待守护进程读取配置";
+        detail = @"等待后台服务读取配置";
         color = AWAmberColor();
         networkText = @"等待连接";
     } else if (!self.daemonAlive) {
-        stateText = @"守护进程未运行";
-        detail = @"请重新安装插件或重启设备";
+        stateText = @"后台服务未运行";
+        detail = @"请重新打开 App";
         color = AWRustColor();
         networkText = @"离线";
     } else {
@@ -1302,7 +1317,7 @@
         } else if ([daemonState isEqualToString:@"error"]) {
             stateText = @"需要检查";
             color = AWRustColor();
-            detail = [self.status[@"lastError"] isKindOfClass:NSString.class] ? self.status[@"lastError"] : @"守护进程报告错误";
+            detail = [self.status[@"lastError"] isKindOfClass:NSString.class] ? self.status[@"lastError"] : @"后台服务报告错误";
         } else if ([daemonState isEqualToString:@"queued"]) {
             stateText = @"准备上传";
             color = AWAmberColor();
@@ -1470,13 +1485,15 @@
     NSString *message = [NSString stringWithFormat:
         @"版本 %@\n\n"
          "工作方式\n"
-         "先验证 HTTPS 地址、账号和写入权限，再开始监控。文件夹里已有的文件会先上传，之后只有新文件出现时才唤醒守护进程。\n\n"
+         "先验证 HTTPS 地址、账号和写入权限，再开始监控。文件夹里已有的文件会先上传，之后只有新文件出现时才唤醒后台服务。\n\n"
+         "后台运行\n"
+         "App 退到后台时会播放静音音频来保持监听。强制结束 App 后监听会停止，重新打开 App 后自动恢复；App 内已集成上传与资料库服务，不需要越狱插件或 root 守护进程。\n\n"
          "网络中断\n"
          "上传失败的文件会保留在队列里，并标记为等待网络。网络恢复后自动继续，不需要重新选择文件。\n\n"
          "文件规则\n"
          "文件名保持不变；子文件夹结构会原样保留。服务器已有同名文件时会覆盖。默认保留本地文件；可在“上传成功后删除本地文件”中开启自动删除。\n\n"
-         "日志\n"
-         "/var/mobile/Library/Logs/AudioWatch.log", version];
+         "诊断日志\n"
+         "可在系统日志中搜索 AudioWatch。", version];
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"关于录音监控"
                                                                    message:message
                                                             preferredStyle:UIAlertControllerStyleAlert];

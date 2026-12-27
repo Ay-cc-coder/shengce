@@ -1,5 +1,6 @@
 #import "AWLibraryDetailViewController.h"
 #import "AWLibraryClient.h"
+#import "AWBackgroundKeeper.h"
 #import "AWComponents.h"
 #import "AWShared.h"
 #import "AWTheme.h"
@@ -408,6 +409,7 @@ static NSString *AWTimecode(double seconds) {
 - (void)togglePlayback {
     if (self.audioPlayer.isPlaying) {
         [self.audioPlayer pause];
+        AWReassertBackgroundMonitoring();
     } else {
         [self.audioPlayer play];
     }
@@ -430,6 +432,7 @@ static NSString *AWTimecode(double seconds) {
     self.seeking = YES;
     self.wasPlayingBeforeSeek = self.audioPlayer.isPlaying;
     [self.audioPlayer pause];
+    AWReassertBackgroundMonitoring();
 }
 
 - (void)sliderChanged {
@@ -455,6 +458,7 @@ static NSString *AWTimecode(double seconds) {
     self.progressSlider.value = 0;
     self.currentTimeLabel.text = @"00:00";
     [self updatePlayerButton];
+    AWReassertBackgroundMonitoring();
 }
 
 - (void)dealloc {
@@ -462,6 +466,7 @@ static NSString *AWTimecode(double seconds) {
     [_audioPlayer stop];
     [_client cancel];
     [[AVAudioSession sharedInstance] setActive:NO withOptions:AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation error:nil];
+    AWReassertBackgroundMonitoring();
 }
 
 @end

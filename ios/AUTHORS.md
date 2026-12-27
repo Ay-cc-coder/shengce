@@ -7,7 +7,7 @@
 
 ## 代码实现
 
-- **AI coding agent** — Objective-C App、RootHide launchd daemon、WebDAV 客户端、队列/监听逻辑、UI 实现与构建验证。
+- **AI coding agent** — Objective-C App、应用内后台服务、WebDAV 客户端、队列/监听逻辑、UI 实现与构建验证。
 - 代码由 AI 根据项目所有者的需求编写；所有实机操作和最终发布由项目所有者授权。
 
 ## 许可证

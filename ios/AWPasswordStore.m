@@ -60,7 +60,7 @@ static NSString *const AWPasswordFallbackKey = @"AudioWatch.savedPassword";
     if (status == errSecSuccess) {
         [NSUserDefaults.standardUserDefaults removeObjectForKey:fallbackKey];
     } else {
-        // RootHide system apps may not have a usable keychain access group.
+        // Fake-signed builds may not have a usable keychain access group.
         // Keep a local fallback rather than forcing a password re-entry.
         [NSUserDefaults.standardUserDefaults setObject:password forKey:fallbackKey];
     }

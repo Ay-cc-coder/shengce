@@ -10,13 +10,13 @@
 | 部分 | 位置 | 说明 |
 | --- | --- | --- |
 | **声册服务器** | 仓库根目录 | FastAPI + React，Docker 部署；WebDAV 接收、转写、摘要、待办和通话统计 |
-| **iPhone 端「录音监控」** | [`ios/`](ios/) | RootHide 越狱 App + root 守护进程，选择文件夹后通过 HTTPS WebDAV 上传；安装包在 `ios/packages/`，使用说明见 [`ios/README.md`](ios/README.md) |
+| **iPhone 端「录音监控」** | [`ios/`](ios/) | 独立 TrollStore IPA，App 内集成上传与资料库服务，不再需要越狱 root 守护进程；选择文件夹后通过 HTTPS WebDAV 上传，安装包在 `ios/packages/`，使用说明见 [`ios/README.md`](ios/README.md) |
 
 ![总览](docs/screenshots/01-overview-fold.jpg)
 
 ## 能做什么
 
-- **接收**：内置 WebDAV，手机上的「录音监控」插件直接把文件传进来；同名覆盖，探针文件不进入资料库。
+- **接收**：内置 WebDAV，手机上的「录音监控」客户端直接把文件传进来；同名覆盖，探针文件不进入资料库。
 - **分类**：区分通话录音、语音备忘、普通音频、文档、图片、视频、压缩包；文档按内容给出分类标签。
 - **转写**：使用 faster-whisper 在本机转写中文，生成带时间码的对话。
 - **对话**：按微信聊天框的方式左右展示；点击时间码跳转到对应音频；自动分段后可手动改名或交换双方。
@@ -81,7 +81,7 @@ docker compose up -d
 
 ### 2. 在手机上接入
 
-1. 手机安装配套的「录音监控」插件（本仓库的 [`ios/`](ios/) 目录，安装步骤见 [`ios/README.md`](ios/README.md)）。
+1. 手机安装配套的「录音监控」客户端（本仓库的 [`ios/`](ios/) 目录，安装步骤见 [`ios/README.md`](ios/README.md)）。
 2. 打开 App，填写：
    - WebDAV 地址：`https://你的域名/dav/`
    - 账号：`docker-compose.yml` 里的 `DAV_USERNAME`，默认 `audiowatch`
@@ -89,7 +89,7 @@ docker compose up -d
 3. 点“测试连接”。地址、账号、写入权限三项都通过后，选好录音文件夹并开始监控。
 4. 已有文件会先上传；之后出现的新文件会自动进来。测试用的 `audiowatch-connection-test-*.txt` 不会写入资料库。
 
-> **手机插件只接受 HTTPS。** `http://局域网IP:3000` 可以打开 WebUI，但手机 WebDAV 测试会失败。
+> **手机客户端只接受 HTTPS。** `http://局域网IP:3000` 可以打开 WebUI，但手机 WebDAV 测试会失败。
 
 ### 3. HTTPS：优先复用已有反向代理
 
@@ -462,7 +462,7 @@ npm run shoot
 
 ### iOS 端
 
-源码在 [`ios/`](ios/)，构建需要 RootHide Theos 与 iPhoneOS SDK：
+源码在 [`ios/`](ios/)，构建需要 Theos 与 iPhoneOS SDK：
 
 ```bash
 cd ios
@@ -472,14 +472,14 @@ make package FINALPACKAGE=1
 ```
 
 - `THEOS` 默认 `~/theos`，可用 `make THEOS=/path/to/theos` 覆盖；
-- 架构为 arm64 + arm64e，产物在 `ios/packages/`；
-- App、守护进程与安装步骤见 [`ios/README.md`](ios/README.md)。
+- 架构为 arm64，产物 `ios/packages/*.ipa`（TrollStore 安装）；
+- App 与安装步骤见 [`ios/README.md`](ios/README.md)。
 
-发布 iOS 版本使用 `ios-v*` 标签，根目录的 [`ios-release.yml`](.github/workflows/ios-release.yml) 会自动创建 Release 并附上 `ios/packages/*.deb`：
+发布 iOS 版本使用 `ios-v*` 标签，根目录的 [`ios-release.yml`](.github/workflows/ios-release.yml) 会自动创建 Release 并附上 `ios/packages/*.ipa`：
 
 ```bash
-git tag ios-v1.0.7
-git push origin ios-v1.0.7
+git tag ios-v1.0.14
+git push origin ios-v1.0.14
 ```
 
 ## API 一览

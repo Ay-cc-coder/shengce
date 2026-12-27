@@ -66,13 +66,13 @@
     NSMutableURLRequest *request = [self requestForPath:@"/v1/status" method:@"GET" body:nil timeout:2.5];
     [[self.session dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
         if (error) {
-            NSError *wrapped = [NSError errorWithDomain:@"AudioWatch" code:error.code userInfo:@{NSLocalizedDescriptionKey : @"守护进程未响应"}];
+            NSError *wrapped = [NSError errorWithDomain:@"AudioWatch" code:error.code userInfo:@{NSLocalizedDescriptionKey : @"后台服务未响应"}];
             dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(nil, wrapped); });
             return;
         }
         NSDictionary *json = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
         if (![json isKindOfClass:NSDictionary.class] || ![json[@"ok"] boolValue]) {
-            NSString *message = [json[@"error"] isKindOfClass:NSString.class] ? json[@"error"] : @"守护进程返回无效数据";
+            NSString *message = [json[@"error"] isKindOfClass:NSString.class] ? json[@"error"] : @"后台服务返回无效数据";
             NSError *wrapped = [NSError errorWithDomain:@"AudioWatch" code:2 userInfo:@{NSLocalizedDescriptionKey : message}];
             dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(nil, wrapped); });
             return;
@@ -95,7 +95,7 @@
     NSMutableURLRequest *request = [self requestForPath:path method:@"POST" body:data timeout:timeout];
     [[self.session dataTaskWithRequest:request completionHandler:^(NSData *responseData, NSURLResponse *response, NSError *error) {
         if (error) {
-            NSError *wrapped = [NSError errorWithDomain:@"AudioWatch" code:error.code userInfo:@{NSLocalizedDescriptionKey : @"无法连接守护进程"}];
+            NSError *wrapped = [NSError errorWithDomain:@"AudioWatch" code:error.code userInfo:@{NSLocalizedDescriptionKey : @"无法连接后台服务"}];
             dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(nil, wrapped); });
             return;
         }

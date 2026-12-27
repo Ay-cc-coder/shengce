@@ -2,8 +2,8 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// App-side view of the daemon configuration. Passwords are held only for the
-/// current editing session; the daemon persists the credential.
+/// App-side view of the background service configuration. Passwords are held
+/// only for the current editing session; the service persists the credential.
 @interface AWConfig : NSObject
 
 @property(nonatomic, assign) BOOL enabled;

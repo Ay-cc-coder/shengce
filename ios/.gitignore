@@ -1,4 +1,4 @@
 .DS_Store
 .theos/
 .modulecache/
-packages/*+debug*.deb
+packages/*+debug*.ipa

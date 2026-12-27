@@ -1,10 +1,10 @@
-# 录音监控（RootHide）
+# 录音监控（TrollStore IPA）
 
 > **本目录是 [声册 / Shengce](../README.md) 仓库的 iPhone 客户端**，服务器端在仓库根目录。
 
 > **作者与开发方式**：项目所有者 **liseng** 负责需求、产品方向、设计审阅和实机验证；本项目代码由 **AI coding agent** 编写。详见 [AUTHORS.md](AUTHORS.md)。
 
-一个 RootHide 越狱插件/App：选择文件夹，先验证 HTTPS WebDAV，再把已有和新文件按**原文件名**上传；断网时保留队列，网络恢复后自动继续。关闭 App 后由 root 守护进程继续工作，空闲时不轮询文件夹。
+一个独立的 TrollStore IPA：选择文件夹，先验证 HTTPS WebDAV，再把已有和新文件按**原文件名**上传；断网时保留队列，网络恢复后自动继续。上传、WebDAV 和资料库代理全部在 App 进程内完成，不再依赖越狱 root 守护进程。
 
 ![录音监控](docs/screenshots/02-monitoring.png)
 
@@ -13,32 +13,33 @@
 ## 安装
 
 GitHub 仓库：<https://github.com/Ay-cc-coder/shengce>  
-最新 Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.13>
+Release 页面：<https://github.com/Ay-cc-coder/shengce/releases>
 
 ### 安装包
 
-[com.liseng.audiowatch_1.0.13_iphoneos-arm64e.deb](packages/com.liseng.audiowatch_1.0.13_iphoneos-arm64e.deb)
+[com.liseng.audiowatch_1.0.14.ipa](packages/com.liseng.audiowatch_1.0.14.ipa)
 
-SHA-256：`22e852b493e3ef61f5f8d7a0429b2277f01b8453c5bdaf0af25fde6bb9730062`
+SHA-256：`33301ec6dc8d688e123d3c947545df7d2c56b4b18fb74a047d2e3c3031bdeca4`
 
-在 Sileo / Zebra / Filza 中安装上面的 `.deb`。
+需要 **iOS 15+** 和 **TrollStore**。
 
-或 SSH：
+在 TrollStore 里打开或分享这个 `.ipa` 安装。App 需要读取 `/var/mobile` 下的通话录音、语音备忘录等目录，因此保留了 `no-sandbox` 等权限；普通个人证书或 AltStore / SideStore 重签不会保留这些权限，文件夹会无法访问。
 
-```bash
-scp -P 2222 packages/com.liseng.audiowatch_1.0.13_iphoneos-arm64e.deb \
-  root@<device>:/var/tmp/
-ssh -p 2222 root@<device> \
-  'dpkg -i /var/tmp/com.liseng.audiowatch_1.0.13_iphoneos-arm64e.deb'
-```
+### 从旧版 deb 升级
 
-安装后桌面出现“录音监控”图标。包内含：
+1. 如果设备上装过 1.0.13 及更早的 `.deb`，请先用 **Sileo / Zebra / Filza 卸载旧版「录音监控」deb**。
+2. 重启 SpringBoard 或重新登录，确保 `com.liseng.audiowatch.daemon` 的 root 守护进程已经停止。
+3. 用 TrollStore 安装上面的 `.ipa`，打开 App。
+4. 原来的服务器、账号、文件夹、队列保存在 `/var/mobile/Library/Preferences/com.liseng.audiowatch/`，新的 App 会继续使用它们；如果旧版 App 的数据被卸载清除，重新输入 WebDAV 密码并测试一次即可。
 
-- `/Applications/AudioWatch.app`
-- `/usr/local/libexec/AudioWatchDaemon`
-- `/Library/LaunchDaemons/com.liseng.audiowatch.daemon.plist`
+如果旧版 root 守护进程还在运行，App 会继续连接它，并在首页显示提示和横幅。此时请先卸载旧 deb，再重新打开 App，让 App 内的后台服务接管端口。
 
-支持 RootHide / Dopamine（iOS 15+，在 iPhone 14 Pro Max / iOS 16.3 实机验证）。
+## 后台运行（重要）
+
+- 开始监控后，App 会用一段静音的音频会话保持在后台运行；App 退到后台、锁屏时仍继续监听和上传。
+- **强制结束 App（从多任务界面划掉）会停止监听。** 重新打开 App 后会自动读取已保存的配置并继续。
+- 来电、其他音频打断等 iOS 中断可能暂停静音会话；重新打开 App 即可恢复。
+- 因为不再安装 root 守护进程，无法保证 App 被系统回收或强制结束后仍 24 小时不间断上传。需要严格的后台常驻时，请保留旧版越狱守护进程作为过渡，或等待后续版本验证结果。
 
 ## 第一次使用
 
@@ -56,17 +57,18 @@ App 会保留你填写的服务器、账号、文件夹和密码；测试遗留�
 开始后：
 
 - 文件夹里已有的文件会先上传；
-- 之后只有新文件出现时才唤醒守护进程；
+- 之后只有新文件出现时才唤醒后台服务；
 - 文件名与子目录结构保持不变；
 - 默认保留本地文件；可在 App 中开启“上传成功后删除本地文件”；服务器同名文件会被覆盖；
-- 从后台把 App 划掉不会停止守护进程；要停止监听请回到 App 点“停止监控”。
+- App 退到后台或锁屏时会继续；强制结束 App 会停止，要手动停止监听请回到 App 点“停止监控”。
 
-## 断网与重试
+## 网络与本地网络权限
 
-- 上传失败且属于网络问题时，文件进入队列并显示“等待网络”；
-- 守护进程用 `SCNetworkReachability` 等待网络，不在离线时反复轮询；
-- 网络恢复后自动继续，App 关闭也不影响；
-- 账号/权限/空间等永久错误会显示“需要检查”，修正后重新测试并开始即可重试。
+`SCNetworkReachability` 负责等待网络，离线时不反复轮询；网络恢复后自动继续。账号/权限/空间等永久错误会显示“需要检查”，修正后重新测试并开始即可重试。
+
+- WebDAV 上传只接受受信任的 HTTPS，不使用自签名证书绕过。
+- 资料库地址可以是局域网 HTTP 地址（例如 `http://NAS-IP:3000/`）。首次访问时 iOS 会弹出“本地网络”权限提示，请选择允许；也可以之后在系统设置里打开本机 App 的本地网络权限。
+- 如果资料库使用公网 HTTPS 域名，则不依赖本地网络权限。
 
 ## 队列与本地文件
 
@@ -82,7 +84,7 @@ App 会保留你填写的服务器、账号、文件夹和密码；测试遗留�
 
 - 录音列表：标题、联系人、时间、时长、待办数量。
 - 录音详情：摘要、要点、逐句对话转写、相关待办。
-- 播放：音频由守护进程下载后在本机播放；点击后详情页下方展开进度条，可拖动跳转到任意位置，不需要 App 具备外网权限。
+- 播放：音频由 App 内的后台服务下载后在本机播放；点击后详情页下方展开进度条，可拖动跳转到任意位置。
 - 待办列表：未完成/已完成，左滑可切换完成状态。
 - 首次输入**声册管理员密码**，保存在本机；之后打开自动登录。
 
@@ -96,28 +98,30 @@ App 会保留你填写的服务器、账号、文件夹和密码；测试遗留�
 - 只接受 HTTPS；账号密码只保存在本机，不写入日志。密码首次输入后会保存，下次打开自动使用，无需重复输入。
 - 所有文件（不仅是音频）都会按上述规则上传；可用文件夹范围来控制。
 
-## 与旧版 WebDAVMP3Sync 共存
+## 与旧版守护进程共存
 
-如果设备里仍安装着 `com.iseng.webdavmp3sync`，它的守护进程也会处理录音文件夹，可能造成重复上传或文件被旧插件删除。**建议先在 Sileo 卸载旧插件，或至少停用其守护进程**，再使用本插件。新插件使用独立的 `com.liseng.audiowatch` 包和独立数据目录。
+- 如果设备里仍安装着 `com.liseng.audiowatch` 的旧版 deb，root 守护进程会继续占用本地 API 端口，App 内的服务会保持空闲并继续使用旧守护进程。App 首页会明确提示，卸载旧 deb 后重新打开 App 即可切换到 App 内服务。
+- 如果设备里仍安装着 `com.iseng.webdavmp3sync`，它的守护进程也会处理录音文件夹，可能造成重复上传或文件被旧插件删除。建议先卸载旧插件，或至少停用其守护进程。
+- 新 App 使用相同的配置目录和队列格式，便于从旧版平滑迁移；旧 deb 卸载后，App 会在下次启动时接管。
 
 ## 发布到 GitHub
 
 iOS 端位于声册仓库的 `ios/` 目录：
 
 - 仓库：<https://github.com/Ay-cc-coder/shengce>
-- Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.13>
+- Release：<https://github.com/Ay-cc-coder/shengce/releases>
 
 后续发版（在仓库根目录执行）：
 
 ```bash
 git add ios/
-git commit -m "release: 录音监控 1.0.7"
+git commit -m "release: 录音监控 1.0.14 (IPA)"
 git push origin main
-git tag ios-v1.0.13
-git push origin ios-v1.0.13
+git tag ios-v1.0.14
+git push origin ios-v1.0.14
 ```
 
-推送 `ios-v*` 标签后，根目录的 [`.github/workflows/ios-release.yml`](../.github/workflows/ios-release.yml) 会自动创建 Release 并附上 `ios/packages/*.deb`。更完整的说明见 [docs/PUBLISH.md](docs/PUBLISH.md)。
+推送 `ios-v*` 标签后，根目录的 [`.github/workflows/ios-release.yml`](../.github/workflows/ios-release.yml) 会自动创建 Release 并附上 `ios/packages/*.ipa`。更完整的说明见 [docs/PUBLISH.md](docs/PUBLISH.md)。
 
 ## 构建
 
@@ -128,9 +132,10 @@ make -j1 FINALPACKAGE=1
 make package FINALPACKAGE=1
 ```
 
-- 需要 RootHide Theos（`THEOS=~/theos`）与 iPhoneOS SDK。
+- 需要 Theos 与 iPhoneOS SDK；不再需要 RootHide Theos 或越狱环境。`THEOS` 默认 `~/theos`，可用 `make THEOS=/path/to/theos` 覆盖。
 - 刻意使用 `-j1`：Theos 的递归 make 在并行模式下可能死锁。
-- 架构：App 与 daemon 均为 arm64 + arm64e；包架构 `iphoneos-arm64e`。
+- 架构为 `arm64`；`PACKAGE_FORMAT := ipa` 写在 Makefile 中，`make package` 产物是 `ios/packages/com.liseng.audiowatch_<version>.ipa`。
+- 需要用 `entitlements.plist` 对 App 做伪签名（Theos 已配置 `AudioWatch_CODESIGN_FLAGS`），安装前不要用普通证书重签。
 - 设计说明见 [DESIGN.md](DESIGN.md)，产品说明见 [PRODUCT.md](PRODUCT.md)，技术细节见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 - 图标源文件在 `artwork/音频.svg`；重新生成 PNG 需要 Node.js 与 `sharp`：
 
@@ -155,15 +160,19 @@ MIT，见 [LICENSE](LICENSE)。如果你希望使用 GPL 或其他许可证，�
 
 | 现象 | 处理 |
 | --- | --- |
-| 守护进程未连接 | 重装插件，或 `launchctl bootstrap system /Library/LaunchDaemons/com.liseng.audiowatch.daemon.plist` |
-| 测试提示“无法连接守护进程” | 确认守护进程在运行，端口 `47821` 未被占用 |
+| 首页提示“后台服务未连接” | 重新打开 App；确认没有旧 deb 的守护进程异常占用端口 |
+| 首页提示“旧版 root 守护进程运行中” | 在 Sileo / Zebra 里卸载旧版「录音监控」deb，再重新打开 App |
+| 后台运行一段时间后停止 | 确认没有从多任务界面强制结束 App；iOS 可能回收后台进程，重新打开后自动恢复 |
+| 资料库连接失败但 WebDAV 可用 | 在系统设置中允许本 App 使用本地网络；确认填写的是声册首页地址而不是 `/dav/` |
 | 测试提示“HTTPS 证书验证失败” | 使用受信任证书；不支持自签名证书绕过 |
 | 测试提示“账号没有写入权限” | 检查 WebDAV 目录权限、反向代理规则 |
-| 一直等待网络 | 检查 iOS 网络、WebDAV 主机与反向代理；查看 `/var/mobile/Library/Logs/AudioWatch.log` |
+| 一直等待网络 | 检查 iOS 网络、WebDAV 主机与反向代理；查看系统日志中的 AudioWatch |
 | 旧插件冲突 | 卸载 `com.iseng.webdavmp3sync` 或停用其 daemon |
-| 想清空队列/配置 | 停止监控后删除 `/var/mobile/Library/Preferences/com.liseng.audiowatch/`，重启 daemon |
+| 想清空队列/配置 | 停止监控后删除 `/var/mobile/Library/Preferences/com.liseng.audiowatch/`，重新打开 App |
 
-## 验证记录（实机）
+## 验证记录
+
+以下记录来自 1.0.13 及更早的 root 守护进程 deb 版本：
 
 - 安装后桌面注册与启动：通过。
 - 已有文件初始上传：通过（4 个）。
@@ -174,3 +183,5 @@ MIT，见 [LICENSE](LICENSE)。如果你希望使用 GPL 或其他许可证，�
 - 恢复网络/配置后自动上传：通过。
 - 关闭 App 后守护进程继续：通过。
 - 浅色、深色、文件夹浏览器、全部记录：截图见 `docs/screenshots/`。
+
+1.0.14 IPA 的编译、打包、arm64 架构、Info.plist、entitlements 已在构建环境检查；**真机上的 TrollStore 安装、后台保活、联网与文件夹权限仍待实机验证**。

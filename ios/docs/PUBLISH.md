@@ -3,15 +3,15 @@
 iOS 端位于声册仓库的 `ios/` 目录：
 
 - 仓库：<https://github.com/Ay-cc-coder/shengce>
-- iOS Release：<https://github.com/Ay-cc-coder/shengce/releases/tag/ios-v1.0.6>
+- Release 页面：<https://github.com/Ay-cc-coder/shengce/releases>
 
-服务器端与 iOS 端的发布相互独立：服务器镜像由 `.github/workflows/docker.yml` 构建，iOS 安装包由 `.github/workflows/ios-release.yml` 构建。
+服务器端与 iOS 端的发布相互独立：服务器镜像由 `.github/workflows/docker.yml` 构建，iOS 安装包由 `.github/workflows/ios-release.yml` 发布。
 
-> 旧的 `audio-watch` 仓库已删除；iOS 的历史提交与源码完整保留在本仓库的 `ios/` 目录。
+> 1.0.13 及更早版本是 RootHide `.deb`；1.0.14 起改为独立 TrollStore `.ipa`，不再包含 root 守护进程。
 
 ## 1. 准备版本
 
-1. 修改 `control` 与 `Resources/Info.plist` 里的版本号。
+1. 修改 `ios/control` 与 `ios/Resources/Info.plist` 里的版本号（`Version` / `CFBundleShortVersionString` / `CFBundleVersion`）。
 2. 构建安装包（在 `ios/` 目录）：
 
    ```bash
@@ -24,10 +24,12 @@ iOS 端位于声册仓库的 `ios/` 目录：
 3. 记录产物与 SHA-256：
 
    ```bash
-   shasum -a 256 packages/*.deb
+   shasum -a 256 packages/*.ipa
    ```
 
-4. 更新 `ios/README.md` 的下载文件名和 SHA-256，并更新 `ios/CHANGELOG.md`。
+4. 更新 `ios/README.md` 的下载文件名、SHA-256 和实机验证记录，并更新 `ios/CHANGELOG.md`。
+
+构建需要 Theos 与 iPhoneOS SDK；`Makefile` 已设置 `PACKAGE_FORMAT := ipa`，产物为 `ios/packages/com.liseng.audiowatch_<version>.ipa`。在 Linux 上构建时，需要为 Theos 安装 iOS 工具链和 SDK。
 
 ## 2. 提交并推送
 
@@ -35,7 +37,7 @@ iOS 端位于声册仓库的 `ios/` 目录：
 
 ```bash
 git add ios/
-git commit -m "release: 录音监控 1.0.7"
+git commit -m "release: 录音监控 1.0.14 (IPA)"
 git push origin main
 ```
 
@@ -46,22 +48,22 @@ git diff --cached --stat
 git diff --cached | grep -iE 'password|secret|token' || true
 ```
 
-不要把真实的 WebDAV 密码、账号、设备 IP 或私人录音提交进仓库。
+不要把真实的 WebDAV 密码、账号、设备 IP 或私人录音提交进仓库。不要把 `.theos/`、`.modulecache/`、临时解包目录或本机工具链提交进仓库。
 
 ## 3. 打标签并发布
 
 ```bash
-git tag ios-v1.0.7
-git push origin ios-v1.0.7
+git tag ios-v1.0.14
+git push origin ios-v1.0.14
 ```
 
-推送 `ios-v*` 标签后，[`.github/workflows/ios-release.yml`](../../.github/workflows/ios-release.yml) 会自动创建 Release，并把 `ios/packages/*.deb` 作为附件。
+推送 `ios-v*` 标签后，[`.github/workflows/ios-release.yml`](../../.github/workflows/ios-release.yml) 会自动创建 Release，并把 `ios/packages/*.ipa` 作为附件。
 
-然后到 **Actions → iOS Release** 查看运行结果；成功后到 **Releases** 下载 `.deb`。
+然后到 **Actions → iOS Release** 查看运行结果；成功后到 **Releases** 下载 `.ipa`。
 
 如果不想用 Actions，也可以在 GitHub 页面：
 
-**Releases → Draft a new release → 选择/创建 tag `ios-v1.0.7` → 上传 `ios/packages/com.liseng.audiowatch_1.0.7_iphoneos-arm64e.deb` → Publish release**。
+**Releases → Draft a new release → 选择/创建 tag `ios-v1.0.14` → 上传 `ios/packages/com.liseng.audiowatch_1.0.14.ipa` → Publish release**。
 
 > 服务器镜像使用 `v*` 标签，iOS 使用 `ios-v*` 标签，两者不会互相触发。
 
@@ -69,13 +71,18 @@ git push origin ios-v1.0.7
 
 ```bash
 # 确认没有构建缓存被提交
-git ls-files ios/ | grep -E '\.theos/|\.modulecache/' || true
+git ls-files ios/ | grep -E '\.theos/|\.modulecache/|\.ipa-inspect/' || true
 
-# 检查包内文件
-dpkg-deb -c ios/packages/*.deb | head
+# 检查 IPA 内文件
+unzip -l ios/packages/*.ipa
 
-# 验证签名/架构
-file ios/packages/*.deb
+# 解包检查 Info.plist、架构和 entitlements
+rm -rf /tmp/shengce-ipa && mkdir -p /tmp/shengce-ipa
+unzip -q ios/packages/*.ipa -d /tmp/shengce-ipa
+file /tmp/shengce-ipa/Payload/AudioWatch.app/AudioWatch
+ldid -e /tmp/shengce-ipa/Payload/AudioWatch.app/AudioWatch
 ```
+
+确认 `AudioWatch.app/Info.plist` 含有 `UIBackgroundModes = audio`、`MinimumOSVersion = 15.0`、`CFBundleSupportedPlatforms = iPhoneOS`；确认 executable 是 `arm64`，且 entitlements 中保留 `platform-application`、`no-sandbox`、网络客户端/服务端权限。
 
 截图中的 `trycloudflare.com` / `awtest` 是测试环境，不是真实账号；如果不想公开测试截图，可以删除 `ios/docs/screenshots/` 下的对应文件或替换成自己的截图。

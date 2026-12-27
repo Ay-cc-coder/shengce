@@ -2,9 +2,9 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// Everything the app and the root daemon share lives below this real (non-jbroot)
-/// directory. The config is split from the state so the daemon can watch the
-/// config directory without waking up for every status write.
+/// Everything the in-process background service uses lives below this real
+/// (non-jbroot) directory. The layout is unchanged from the old .deb so an
+/// existing configuration and upload queue survive the migration.
 extern NSString *const AWSharedDirectory;
 extern NSString *const AWConfigDirectory;
 extern NSString *const AWStateDirectory;
@@ -14,9 +14,9 @@ extern NSString *const AWStatusPath;
 extern NSString *const AWQueuePath;
 extern NSString *const AWLogPath;
 
-/// The app talks to the daemon over loopback HTTP. RootHide can give the app
-/// and root daemons different views of /var/mobile, so a filesystem handoff is
-/// deliberately not used for control or status.
+/// The UI talks to the background service over loopback HTTP. Keeping the
+/// interface unchanged means the same code still works with a legacy root
+/// daemon installed while the user migrates away from the .deb.
 extern NSString *const AWAPIToken;
 extern const uint16_t AWAPIPort;
 
@@ -40,11 +40,11 @@ FOUNDATION_EXPORT uid_t AWMobileUID(void);
 FOUNDATION_EXPORT gid_t AWMobileGID(void);
 FOUNDATION_EXPORT void AWPostDarwinNotification(NSString *name);
 
-/// Returns a SHA-256 of server + account + password. The daemon refuses to
+/// Returns a SHA-256 of server + account + password. The service refuses to
 /// monitor unless this matches the fingerprint written after a successful test.
 FOUNDATION_EXPORT NSString *AWFingerprint(NSString *server, NSString *username, NSString *password);
 
-/// HTTPS-only URL handling shared by the app and daemon.
+/// HTTPS-only URL handling shared by the UI and background service.
 FOUNDATION_EXPORT NSURL * _Nullable AWBaseURLFromString(NSString *raw, NSString * _Nullable * _Nullable error);
 FOUNDATION_EXPORT NSURL * _Nullable AWURLByAppendingRelativePath(NSURL *baseURL, NSString *relativePath);
 /// WebUI root for the Shengce server, derived by removing a trailing /dav component.

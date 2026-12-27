@@ -2,8 +2,9 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
-/// Talks to the local daemon's Shengce library proxy. The RootHide app itself
-/// has no outbound network access; the daemon performs the remote requests.
+/// Talks to the Shengce library proxy exposed by the in-process background
+/// service (or by a legacy local daemon). Remote requests are made by that
+/// service, not by the UI process.
 @interface AWLibraryClient : NSObject
 
 - (void)loginWithBaseURL:(NSString *)baseURL

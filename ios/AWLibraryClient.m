@@ -92,7 +92,7 @@ static void AWLibraryComplete(dispatch_block_t block) {
     NSMutableURLRequest *request = [self requestForPath:path method:method body:data timeout:timeout];
     [[self.session dataTaskWithRequest:request completionHandler:^(NSData *responseData, NSURLResponse *response, NSError *error) {
         if (error) {
-            AWLibraryComplete(^{ if (completion) completion(nil, [self errorWithMessage:error.localizedDescription ?: @"无法连接守护进程"]); });
+            AWLibraryComplete(^{ if (completion) completion(nil, [self errorWithMessage:error.localizedDescription ?: @"无法连接后台服务"]); });
             return;
         }
         NSDictionary *json = responseData.length ? [NSJSONSerialization JSONObjectWithData:responseData options:0 error:nil] : nil;
