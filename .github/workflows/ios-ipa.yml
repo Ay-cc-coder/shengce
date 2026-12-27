@@ -1,0 +1,123 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "ios/*.m"
+      - "ios/*.h"
+      - "ios/Resources/Info.plist"
+      - "ios/entitlements.plist"
+      - "ios/AppIcon.xcassets/**"
+      - "ios/project.yml"
+      - ".github/workflows/ios-ipa.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-15-intel
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/xcodegen"
+          curl -L --fail -o "$RUNNER_TEMP/xcodegen.zip" \
+            "https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip"
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          chmod +x "$RUNNER_TEMP/xcodegen/bin/xcodegen"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - name: Prepare package directory
+        run: |
+          set -euo pipefail
+          mkdir -p ios/packages
+          rm -f ios/packages/*.ipa
+
+      - name: Build unsigned app
+        run: |
+          set -euo pipefail
+          cd ios
+          {
+            xcodegen generate
+            xcodebuild \
+              -project AudioWatch.xcodeproj \
+              -scheme AudioWatch \
+              -configuration Release \
+              -sdk iphoneos \
+              -destination 'generic/platform=iOS' \
+              -derivedDataPath build \
+              CODE_SIGNING_ALLOWED=NO \
+              CODE_SIGNING_REQUIRED=NO \
+              CODE_SIGN_IDENTITY="" \
+              ONLY_ACTIVE_ARCH=NO
+          } 2>&1 | tee build.log
+
+      - name: Download ldid
+        run: |
+          set -euo pipefail
+          curl -L --fail -o "$RUNNER_TEMP/ldid" \
+            "https://github.com/ProcursusTeam/ldid/releases/download/v2.1.5-procursus8/ldid_macosx_x86_64"
+          chmod +x "$RUNNER_TEMP/ldid"
+          "$RUNNER_TEMP/ldid" -v >/dev/null 2>&1 || true
+
+      - name: Package unsigned and entitled IPAs
+        run: |
+          set -euo pipefail
+          APP="ios/build/Build/Products/Release-iphoneos/AudioWatch.app"
+          if [ ! -d "$APP" ]; then
+            echo "App build output not found: $APP"
+            ls -R ios/build/Build/Products || true
+            exit 1
+          fi
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist")
+          VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
+          PACKAGE_DIR="$GITHUB_WORKSPACE/ios/packages"
+
+          rm -rf "$RUNNER_TEMP/package-unsigned" "$RUNNER_TEMP/package-signed"
+          mkdir -p "$RUNNER_TEMP/package-unsigned/Payload" "$RUNNER_TEMP/package-signed/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/package-unsigned/Payload/"
+          (cd "$RUNNER_TEMP/package-unsigned" && zip -qry "$PACKAGE_DIR/${BUNDLE_ID}_${VERSION}-unsigned.ipa" Payload)
+
+          "$RUNNER_TEMP/ldid" -S ios/entitlements.plist "$APP/AudioWatch"
+          cp -R "$APP" "$RUNNER_TEMP/package-signed/Payload/"
+          (cd "$RUNNER_TEMP/package-signed" && zip -qry "$PACKAGE_DIR/${BUNDLE_ID}_${VERSION}.ipa" Payload)
+
+          ls -l "$PACKAGE_DIR"
+          unzip -l "$PACKAGE_DIR/${BUNDLE_ID}_${VERSION}.ipa" | head -20
+
+      - name: Upload workflow artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-ipa
+          path: |
+            ios/packages/*.ipa
+            ios/build.log
+          if-no-files-found: ignore
+
+      - name: Publish artifacts to ios-ipa-build branch
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          ART="$RUNNER_TEMP/ios-artifacts"
+          rm -rf "$ART"
+          mkdir -p "$ART"
+          if [ -f ios/build.log ]; then cp ios/build.log "$ART/"; fi
+          if ls ios/packages/*.ipa >/dev/null 2>&1; then cp ios/packages/*.ipa "$ART/"; fi
+          if [ -z "$(ls -A "$ART")" ]; then echo "No artifacts to publish"; exit 0; fi
+          cd "$ART"
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout -q -b ios-ipa-build
+          git add -A
+          git commit -q -m "iOS build ${GITHUB_SHA}"
+          git push -q --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/ios-ipa-build

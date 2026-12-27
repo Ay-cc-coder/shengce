@@ -1,0 +1,46 @@
+name: AudioWatch
+options:
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+targets:
+  AudioWatch:
+    type: application
+    platform: iOS
+    sources:
+      - path: .
+        includes:
+          - "*.m"
+          - "*.h"
+      - path: AppIcon.xcassets
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.liseng.audiowatch.standalone
+        PRODUCT_NAME: AudioWatch
+        INFOPLIST_FILE: Resources/Info.plist
+        GENERATE_INFOPLIST_FILE: "NO"
+        MARKETING_VERSION: 1.0.19
+        CURRENT_PROJECT_VERSION: "19"
+        CLANG_ENABLE_OBJC_ARC: "YES"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGNING_REQUIRED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        ENABLE_BITCODE: "NO"
+        IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    dependencies:
+      - sdk: UIKit.framework
+      - sdk: Foundation.framework
+      - sdk: Security.framework
+      - sdk: SystemConfiguration.framework
+      - sdk: AVFoundation.framework
+schemes:
+  AudioWatch:
+    build:
+      targets:
+        AudioWatch: all
+    run:
+      config: Debug
+    archive:
+      config: Release

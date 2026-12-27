@@ -15,3 +15,7 @@ web/.vite/
 .DS_Store
 .toolchain/
 .ipa-inspect/
+ios/AudioWatch.xcodeproj/
+ios/build/
+ios/build.log
+ios/package/
