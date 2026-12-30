@@ -20,6 +20,7 @@ from .models import Contact, FileRecord, Segment, utcnow
 from .transcribe import ThermalPause, transcribe_audio
 from .utils import (
     KIND_CATEGORY,
+    audio_category,
     local_zone,
     sha256_file,
     truncate,
@@ -355,7 +356,7 @@ def _process_audio(
                 )
             )
         record.kind = kind
-        record.category = KIND_CATEGORY.get(kind, "音频")
+        record.category = audio_category(record.name, kind)
         record.transcript_text = " ".join(turn.text for turn in turns)
         record.title = truncate(analysis.title or title_from_name or "录音整理", 80)
         record.summary = analysis.summary

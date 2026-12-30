@@ -17,10 +17,9 @@ from datetime import date as date_type
 from ..models import ActionItem, Contact, FileRecord, Segment, utcnow
 from ..serializers import action_dict
 from ..serializers import file_detail, file_summary
+from ..utils import AUDIO_CATEGORY_ORDER, AUDIO_KINDS
 
 router = APIRouter(prefix="/api/recordings", tags=["recordings"])
-
-AUDIO_KINDS = {"call", "voice", "audio"}
 
 
 def _db(request: Request):
@@ -90,6 +89,10 @@ def list_recordings(
             conditions.append(FileRecord.kind.in_({"call", "voice"}))
         else:
             conditions.append(FileRecord.kind == kind)
+    else:
+        # The recordings page owns audio only; attachments live in the file
+        # library so the two sections never show the same rows.
+        conditions.append(FileRecord.kind.in_(AUDIO_KINDS))
     if category:
         conditions.append(FileRecord.category == category)
     if quality == "bad":
@@ -138,12 +141,29 @@ def list_recordings(
             .limit(page_size)
         ).all()
         items = [file_summary(row, _tz(request)) for row in rows]
+        category_rows = session.execute(
+            select(FileRecord.category, func.count())
+            .where(FileRecord.kind.in_(AUDIO_KINDS))
+            .group_by(FileRecord.category)
+        ).all()
+        counts = {name or "未分类": count for name, count in category_rows}
+        categories = [
+            {"name": name, "count": counts.pop(name)}
+            for name in AUDIO_CATEGORY_ORDER
+            if counts.get(name)
+        ]
+        categories.extend(
+            {"name": name, "count": count}
+            for name, count in sorted(counts.items())
+            if count
+        )
     return {
         "items": items,
         "total": total,
         "page": page,
         "page_size": page_size,
         "pages": max(1, (total + page_size - 1) // page_size),
+        "categories": categories,
     }
 
 

@@ -13,12 +13,16 @@ from sqlalchemy.orm import Session
 from .db import Database
 from .models import ClassificationRule, Contact, FileRecord, Segment, utcnow
 from .utils import (
+    AUDIO_CATEGORIES,
+    AUDIO_KINDS,
     KIND_CATEGORY,
+    audio_category,
     is_probe_file,
     extension,
     guess_contact_and_title,
     is_temp_name,
     kind_for_extension,
+    kind_matches_extension,
     parse_datetime_from_name,
     sha256_file,
     truncate,
@@ -139,7 +143,7 @@ def structured_fields(name: str, kind: str, recorded_at, contact_name: str | Non
     date_part = recorded_at.strftime("%Y-%m-%d") if recorded_at else "未知日期"
     detail = _structured_detail(name, device, contact)
     title = f"{direction}-{device}-{contact or '未识别'}-{date_part}-{detail}"
-    category = direction if direction in {"呼入", "呼出"} else ("语音备忘" if kind == "voice" else ("音频" if kind == "audio" else "通话"))
+    category = audio_category(name, kind)
     return {
         "direction": direction,
         "device": device,
@@ -176,15 +180,15 @@ def apply_structured_naming(session: Session, record: FileRecord) -> bool:
     )
     if not fields:
         return False
-    before = (record.title, record.category, record.contact_id)
+    before = (record.title, record.kind, record.category, record.contact_id)
     if fields["direction"] in {"呼入", "呼出"} and record.kind in {"audio", "voice"}:
         record.kind = "call"
+    record.category = audio_category(record.name, record.kind)
     if fields["contact"] and not record.contact_id:
         contact = create_contact(session, str(fields["contact"]))
         record.contact_id = contact.id
-    record.category = str(fields["category"] or record.category)
     record.title = str(fields["title"] or record.title)
-    return (record.title, record.category, record.contact_id) != before
+    return (record.title, record.kind, record.category, record.contact_id) != before
 
 
 def category_for_text(text: str) -> tuple[str, list[str]]:
@@ -264,10 +268,11 @@ def _classification_rule(session: Session, name: str) -> ClassificationRule | No
 def _apply_classification_rule(
     session: Session, record: FileRecord, rule: ClassificationRule
 ) -> None:
-    if rule.kind and rule.kind in KIND_CATEGORY:
+    if rule.kind and kind_matches_extension(rule.kind, record.ext):
         record.kind = rule.kind
-        record.category = KIND_CATEGORY.get(rule.kind, record.category)
-    if rule.category:
+    if rule.category and kind_for_extension(record.ext) != "audio":
+        # Audio categories are scene templates derived from the filename; a
+        # rule must never turn an audio file into an image/video/document.
         record.category = rule.category
     if rule.contact:
         contact = create_contact(session, rule.contact)
@@ -282,6 +287,49 @@ def _apply_classification_rule(
             record.title = title[:80]
 
 
+def _enforce_media_kind(record: FileRecord) -> None:
+    """Keep kind/category consistent with the file extension and scene template."""
+    base = kind_for_extension(record.ext)
+    if base == "audio":
+        if record.kind not in AUDIO_KINDS:
+            record.kind = initial_kind(record.name, record.ext)
+        if record.kind in {"audio", "voice"} and record.category in {"呼入", "呼出", "通话录音"}:
+            record.kind = "call"
+        record.category = audio_category(record.name, record.kind)
+        expected_mime = mimetypes.guess_type(record.name)[0]
+        if expected_mime and expected_mime.startswith("audio/") and record.mime != expected_mime:
+            record.mime = expected_mime
+        return
+
+    record.kind = base
+    if record.category in AUDIO_CATEGORIES or record.category in {
+        "呼入",
+        "呼出",
+        "语音备忘",
+        "音频",
+        "通话录音",
+        "",
+    }:
+        record.category = KIND_CATEGORY.get(base, "其他")
+
+
+def normalize_library_classification(db: Database) -> int:
+    """Repair historical records whose media type or scene category drifted.
+
+    Older AI rules could assign kind=video to a 微信视频 recording even though
+    the file was an .mp3/.wav. This runs at startup and is idempotent.
+    """
+    changed = 0
+    with db.session() as session:
+        rows = session.scalars(select(FileRecord)).all()
+        for record in rows:
+            before = (record.kind, record.category, record.mime)
+            _enforce_media_kind(record)
+            if (record.kind, record.category, record.mime) != before:
+                changed += 1
+    return changed
+
+
 def apply_rules_to_existing(db: Database) -> int:
     changed = 0
     with db.session() as session:
@@ -292,6 +340,7 @@ def apply_rules_to_existing(db: Database) -> int:
             if rule is not None:
                 _apply_classification_rule(session, record, rule)
             apply_structured_naming(session, record)
+            _enforce_media_kind(record)
             after = (record.kind, record.category, record.title, record.contact_id)
             if after != before:
                 changed += 1
@@ -482,4 +531,3 @@ def record_sha(db: Database, file_id: str, path: Path) -> str:
         if record:
             record.sha256 = digest
     return digest
-

@@ -341,7 +341,7 @@ export function RecordingPage() {
           <Avatar contact={data.contact} name={data.contact?.name || "我"} size="xl" />
           <div className="recording-head__text">
             <div className="recording-head__meta">
-              <span>{data.kind_label}</span>
+              <span>{data.category || data.kind_label}</span>
               {data.contact ? (
                 <button
                   type="button"

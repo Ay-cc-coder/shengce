@@ -5,7 +5,6 @@ import {
   Link as LinkIcon,
   PhoneCall,
   Plus,
-  UploadSimple,
 } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { usePlayer } from "../contexts";
@@ -28,7 +27,6 @@ import {
   SkeletonRows,
   StatusPill,
   Tag,
-  UploadButton,
 } from "../components/ui";
 import { RecordingRows } from "../components/RecordingRow";
 import { Waveform } from "../components/Waveform";
@@ -109,7 +107,6 @@ export function OverviewPage() {
               <span>还没有录音</span>
             </span>
           }
-          actions={<UploadButton label="先上传一段" />}
         />
         <div className="overview-empty">
           <div className="deck deck--empty">
@@ -131,7 +128,7 @@ export function OverviewPage() {
                 <LinkIcon size={16} aria-hidden="true" />
                 查看接入步骤
               </Link>
-              <span className="deck__hint">也可以先手动上传一段试试。</span>
+              <Link to="/recordings" className="inline-link">也可以先手动上传一段试试</Link>
             </div>
           </div>
           <aside className="attention attention--empty">
@@ -141,19 +138,6 @@ export function OverviewPage() {
             <p className="attention__empty-text">在录音对话里点“+ 待办”，添加的事项会出现在这里。</p>
           </aside>
         </div>
-        <section className="section">
-          <div className="section-heading">
-            <h2>最近的录音</h2>
-          </div>
-          <EmptyState
-            compact
-            icon={<UploadSimple size={22} />}
-            title="还没有可以回听的录音"
-            action={<UploadButton label="上传一段录音" />}
-          >
-            <p>支持 m4a、mp3、wav、caf 等常见音频，也接受文档和图片。</p>
-          </EmptyState>
-        </section>
       </div>
     );
   }
@@ -168,14 +152,6 @@ export function OverviewPage() {
             <span>{data.today_count ? `今天收录 ${data.today_count} 段` : "今天还没有新录音"}</span>
             {data.processing > 0 ? <span className="text-amber">正在整理 {data.processing} 个文件</span> : null}
           </span>
-        }
-        actions={
-          <>
-            <Link to="/setup" className="btn btn--ghost btn--small">
-              接入手机
-            </Link>
-            <UploadButton />
-          </>
         }
       />
 
@@ -271,7 +247,7 @@ export function OverviewPage() {
             <>
               <h2>音频还在路上</h2>
               <p>已经有文件进来，等第一段录音处理完，这里就会变成播放台。</p>
-              <Link to="/library" className="btn btn--amber">去文件库看看</Link>
+              <Link to="/recordings" className="btn btn--amber">去录音页看看</Link>
             </>
           )}
         </section>
@@ -349,7 +325,7 @@ export function OverviewPage() {
             compact
             icon={<Plus size={22} />}
             title="还没有录音"
-            action={<UploadButton label="上传一段" />}
+            action={<Link to="/recordings" className="btn btn--secondary">去录音页</Link>}
           />
         )}
       </section>

@@ -5,7 +5,6 @@ import { useApi, useRefreshEvent } from "../lib/hooks";
 import type { Stats } from "../types";
 import { cx, formatDuration, formatDurationLong, formatMonthDay, formatRelative } from "../lib/format";
 import { Avatar, EmptyState, PageHead, SkeletonRows } from "../components/ui";
-import { RecordingRows } from "../components/RecordingRow";
 
 function DailyChart({ stats }: { stats: Stats }) {
   const max = Math.max(1, ...stats.daily.map((day) => day.calls));
@@ -91,7 +90,7 @@ export function CallsPage() {
   useRefreshEvent(reload);
 
   useEffect(() => {
-    document.title = "通话 · 声册";
+    document.title = "通话统计 · 声册";
   }, []);
 
   const sentence = useMemo(() => {
@@ -104,10 +103,11 @@ export function CallsPage() {
   return (
     <div className="page">
       <PageHead
-        title="通话"
+        title="通话统计"
         description={
           <span className="page-head__meta">
             <span>{sentence || "正在整理通话记录"}</span>
+            <span>回听和转写在「录音」</span>
           </span>
         }
         actions={
@@ -224,17 +224,6 @@ export function CallsPage() {
           </div>
 
           <DailyChart stats={data} />
-
-          <section className="section">
-            <div className="section-heading">
-              <h2>最近的通话</h2>
-              <Link to="/recordings?kind=call" className="section-heading__link">
-                全部通话
-                <ArrowRight size={14} aria-hidden="true" />
-              </Link>
-            </div>
-            <RecordingRows items={data.recent} showDay />
-          </section>
 
           <div className="calls-footnotes">
             <span><UsersThree size={15} aria-hidden="true" /> 联系人来自文件名与手动修改。</span>

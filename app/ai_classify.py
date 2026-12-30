@@ -13,11 +13,11 @@ from .db import Database
 from .ingest import apply_rules_to_existing
 from .llm import _parse_json
 from .models import ClassificationRule, FileRecord
-from .utils import truncate
+from .utils import AUDIO_CATEGORIES, AUDIO_KINDS, audio_category, truncate
 
 logger = logging.getLogger(__name__)
 
-ALLOWED_KINDS = {"call", "voice", "audio", "document", "image", "video", "archive", "other"}
+ALLOWED_KINDS = AUDIO_KINDS
 
 SYSTEM_PROMPT = """你是一个录音文件命名分类助手。用户会给出一批文件名样本（以及去重后的命名模式）。
 请归纳稳定的“词表规则”，让程序以后不用每条都调用 AI。规则只需要识别文件名中的前缀、方向和设备；
@@ -27,15 +27,18 @@ SYSTEM_PROMPT = """你是一个录音文件命名分类助手。用户会给出�
 1. match 必须是文件名中稳定出现的短子串，1-24 个字符；不要包含日期、UUID、随机数字、联系人姓名或 wxid；末尾不要带 -、_ 或空格。
 2. direction 只能是：呼入、呼出、未知。文件名有“来电/呼入”就是呼入，有“呼出/拨出”就是呼出；CallKit 音频通常按呼入。
 3. device 是拨打的设备/平台：移动、联通、电信、CallKit、微信、微信视频、小1、小2、FaceTime、电话等；用文件名里真实出现的。
-4. kind 只能是 call、voice、audio、document、image、video、archive、other。
-5. category 是 2-12 个汉字；通话建议直接用“呼入”或“呼出”，语音备忘用“语音备忘”。
+4. 这些规则只用于音频文件。kind 只能是 call（通话）、voice（语音备忘）、audio（普通音频）。
+   绝对不要输出 video、image、document、archive、other：文件名里的“微信视频”仍然是一段音频，不是视频文件；媒体类型由扩展名决定。
+5. category 是录音场景，不能写呼入或呼出（方向放在 direction）。只能是：
+   电话通话（CallKit、小1、小2、普通通话、来电、呼出）、微信语音（微信、微信语音）、
+   微信视频（微信视频）、微信群聊（微信群聊）、语音备忘、普通音频。
 6. title_template 使用占位符，默认必须是：
    {direction}-{device}-{contact}-{date}-{detail}
    不要写死具体人名或日期，不要改写这个模板。
 7. 不要为每个联系人单独建规则；联系人由程序从括号等位置提取。
 8. 覆盖所有不同的文件名前缀，最多返回 30 条规则。
 9. 只返回 JSON，不要 Markdown。格式：
-{"rules":[{"match":"CallKit音频","direction":"呼入","device":"CallKit","kind":"call","category":"呼入","title_template":"{direction}-{device}-{contact}-{date}-{detail}"}]}
+{"rules":[{"match":"CallKit音频","direction":"呼入","device":"CallKit","kind":"call","category":"电话通话","title_template":"{direction}-{device}-{contact}-{date}-{detail}"}]}
 """
 
 
@@ -171,15 +174,22 @@ def _validated_rules(payload: dict[str, Any]) -> list[dict[str, Any]]:
         kind = str(item.get("kind") or "").strip().lower()
         if kind not in ALLOWED_KINDS:
             kind = ""
+        device = truncate(str(item.get("device") or "").strip(), 40) or None
+        scene_haystack = f"{match} {device or ''}"
+        category = str(item.get("category") or "").strip()
+        if category not in AUDIO_CATEGORIES:
+            category = audio_category(scene_haystack, kind or "call")
+        if not kind:
+            kind = "voice" if category == "语音备忘" else "call"
         direction = str(item.get("direction") or "").strip()
         if direction not in {"呼入", "呼出", "未知"}:
             direction = ""
         rule = {
             "match": match,
-            "kind": kind or None,
-            "category": truncate(str(item.get("category") or "").strip(), 40) or None,
+            "kind": kind,
+            "category": truncate(category, 40),
             "direction": direction or None,
-            "device": truncate(str(item.get("device") or "").strip(), 40) or None,
+            "device": device,
             "title_template": truncate(
                 str(item.get("title_template") or "{direction}-{device}-{contact}-{date}-{detail}").strip(),
                 200,
@@ -256,6 +266,7 @@ def generate_rules(db: Database, settings: Settings) -> dict[str, Any]:
             existing.enabled = True
             existing.source = "ai"
     cleanup_rules(db)
+    normalize_rules(db)
     return {"rules": list_rules(db), "sample_count": len(unique), "generated": len(rules)}
 
 
@@ -291,6 +302,56 @@ def cleanup_rules(db: Database) -> int:
                 removed += 1
             keep.match = normalized
     return removed
+
+
+AUDIO_RULE_HINTS = (
+    "微信",
+    "来电",
+    "呼出",
+    "呼入",
+    "通话",
+    "录音",
+    "音频",
+    "callkit",
+    "小1",
+    "小2",
+    "facetime",
+    "语音",
+)
+
+
+def _rule_taxonomy(rule: ClassificationRule) -> tuple[str, str] | None:
+    """Return the canonical (kind, category) for an audio filename rule."""
+    haystack = f"{rule.match or ''} {rule.device or ''}"
+    lower = haystack.lower()
+    looks_audio = (
+        rule.kind in AUDIO_KINDS
+        or rule.category in AUDIO_CATEGORIES
+        or any(hint in lower for hint in AUDIO_RULE_HINTS)
+    )
+    if not looks_audio:
+        return None
+    kind = rule.kind if rule.kind in AUDIO_KINDS else ""
+    if not kind:
+        kind = "voice" if ("语音备忘" in haystack or rule.category == "语音备忘") else "call"
+    return kind, audio_category(haystack, kind)
+
+
+def normalize_rules(db: Database) -> int:
+    """Repair legacy rules that treated “微信视频” as a video file."""
+    changed = 0
+    with db.session() as session:
+        rows = session.scalars(select(ClassificationRule)).all()
+        for rule in rows:
+            target = _rule_taxonomy(rule)
+            if not target:
+                continue
+            kind, category = target
+            if rule.kind != kind or rule.category != category:
+                rule.kind = kind
+                rule.category = category
+                changed += 1
+    return changed
 
 
 def list_rules(db: Database) -> list[dict[str, Any]]:
@@ -329,6 +390,7 @@ def delete_rule(db: Database, rule_id: str) -> bool:
 
 def apply_rules(db: Database) -> int:
     cleanup_rules(db)
+    normalize_rules(db)
     return apply_rules_to_existing(db)
 
 

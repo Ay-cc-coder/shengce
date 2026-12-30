@@ -13,6 +13,7 @@ from .ingest import create_contact
 from .models import ActionItem, FileRecord, Segment, utcnow
 from .utils import (
     KIND_CATEGORY,
+    audio_category,
     local_to_utc,
     local_zone,
     sha256_file,
@@ -120,7 +121,7 @@ def seed_demo_data(db: Database, settings: Settings) -> bool:
                 size=target.stat().st_size,
                 sha256=sha256_file(target),
                 kind=kind,
-                category=KIND_CATEGORY.get(kind, "通话录音"),
+                category=audio_category(target.name, kind),
                 status="ready",
                 stage="done",
                 title=manifest.get("title") or safe_contact,

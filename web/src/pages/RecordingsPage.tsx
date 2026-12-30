@@ -4,7 +4,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api";
 import { useApi, useDebounced, useRefreshEvent } from "../lib/hooks";
 import { useToast } from "../contexts";
-import type { Paged, RecordingSummary } from "../types";
+import type { RecordingSummary, RecordingsResponse } from "../types";
 import { cx, dateKey, formatDayHeading } from "../lib/format";
 import {
   EmptyState,
@@ -39,7 +39,7 @@ export function RecordingsPage() {
     return `/api/recordings?${search.toString()}`;
   }, [page, category, quality, contactId, debouncedQuery]);
 
-  const { data, loading, error, reload } = useApi<Paged<RecordingSummary>>(path, {
+  const { data, loading, error, reload } = useApi<RecordingsResponse>(path, {
     pollMs: 12000,
   });
   useRefreshEvent(reload);
@@ -53,6 +53,15 @@ export function RecordingsPage() {
     setPage(1);
     setItems([]);
   }, [category, quality, contactId, debouncedQuery]);
+
+  useEffect(() => {
+    if (!data || !category) return;
+    if (!data.categories.some((item) => item.name === category)) {
+      setCategory("");
+      setPage(1);
+      setItems([]);
+    }
+  }, [data, category]);
 
   useEffect(() => {
     if (!data) return;
@@ -124,6 +133,9 @@ export function RecordingsPage() {
     setItems([]);
   };
 
+  const categoryChips = data?.categories ?? [];
+  const audioTotal = categoryChips.reduce((sum, item) => sum + item.count, 0);
+
   return (
     <div className="page">
       <PageHead
@@ -134,27 +146,24 @@ export function RecordingsPage() {
             {data ? <span>共 {data.total} 段</span> : null}
           </span>
         }
-        actions={<UploadButton />}
+        actions={<UploadButton label="上传录音" accept="audio/*" />}
       />
 
       <div className="toolbar">
         <div className="segmented segmented--small segmented--wrap" role="group" aria-label="录音分类">
-          {(
-            [
-              ["", "全部"],
-              ["呼入", "呼入"],
-              ["呼出", "呼出"],
-              ["语音备忘", "语音备忘"],
-            ] as const
-          ).map(([value, label]) => (
+          {[
+            { value: "", label: "全部", count: audioTotal },
+            ...categoryChips.map((item) => ({ value: item.name, label: item.name, count: item.count })),
+          ].map((chip) => (
             <button
-              key={value || "all"}
+              key={chip.value || "all"}
               type="button"
-              className={cx("segmented__item", category === value && "is-active")}
-              onClick={() => setCategory(value)}
-              aria-pressed={category === value}
+              className={cx("segmented__item", category === chip.value && "is-active")}
+              onClick={() => setCategory(chip.value)}
+              aria-pressed={category === chip.value}
             >
-              {label}
+              {chip.label}
+              {chip.count > 0 ? <span className="segmented__count mono">{chip.count}</span> : null}
             </button>
           ))}
         </div>
@@ -221,9 +230,7 @@ export function RecordingsPage() {
               <button type="button" className="btn btn--secondary" onClick={() => setQuery("")}>
                 清空搜索
               </button>
-            ) : (
-              <UploadButton label="上传一段" />
-            )
+            ) : undefined
           }
         >
           <p>

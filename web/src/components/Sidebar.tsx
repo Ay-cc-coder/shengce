@@ -18,7 +18,7 @@ import { cx } from "../lib/format";
 const NAV = [
   { to: "/", label: "总览", icon: House, end: true },
   { to: "/recordings", label: "录音", icon: Waveform, end: false },
-  { to: "/calls", label: "通话", icon: PhoneCall, end: false },
+  { to: "/calls", label: "通话统计", icon: PhoneCall, end: false },
   { to: "/actions", label: "待办", icon: CheckSquare, end: false },
   { to: "/library", label: "文件库", icon: FolderOpen, end: false },
 ];

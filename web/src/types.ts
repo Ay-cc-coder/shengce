@@ -146,8 +146,17 @@ export interface Paged<T> {
   pages: number;
 }
 
+export interface CategoryCount {
+  name: string;
+  count: number;
+}
+
+export interface RecordingsResponse extends Paged<RecordingSummary> {
+  categories: CategoryCount[];
+}
+
 export interface FilesResponse extends Paged<RecordingSummary> {
-  categories: { name: string; count: number }[];
+  categories: CategoryCount[];
   kind_counts: Record<string, number>;
 }
 

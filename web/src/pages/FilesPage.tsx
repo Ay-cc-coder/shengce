@@ -24,7 +24,7 @@ import {
   UploadButton,
 } from "../components/ui";
 
-type KindFilter = "" | "audio" | "document" | "image" | "video" | "archive";
+type KindFilter = "" | "document" | "image" | "video" | "archive";
 
 function FileGlyph({ kind }: { kind: RecordingSummary["kind"] }) {
   const size = 18;
@@ -42,6 +42,7 @@ export function FilesPage() {
   const debounced = useDebounced(query, 280);
   const path = useMemo(() => {
     const search = new URLSearchParams({ page: "1", page_size: "100" });
+    search.set("scope", "attachments");
     if (kind) search.set("kind", kind);
     if (debounced.trim()) search.set("q", debounced.trim());
     return `/api/files?${search.toString()}`;
@@ -54,15 +55,15 @@ export function FilesPage() {
   }, []);
 
   const counts = data?.kind_counts || {};
-  const allCount = Object.values(counts).reduce((sum, value) => sum + value, 0);
-  const chips: { value: KindFilter; label: string; count: number }[] = [
-    { value: "", label: "全部", count: allCount },
-    { value: "audio", label: "音频", count: (counts.call || 0) + (counts.voice || 0) + (counts.audio || 0) },
+  const attachmentCount = Object.values(counts).reduce((sum, value) => sum + value, 0);
+  const allChips: { value: KindFilter; label: string; count: number }[] = [
+    { value: "", label: "全部", count: attachmentCount },
     { value: "document", label: "文档", count: (counts.document || 0) + (counts.other || 0) },
     { value: "image", label: "图片", count: counts.image || 0 },
     { value: "video", label: "视频", count: counts.video || 0 },
     { value: "archive", label: "压缩包", count: counts.archive || 0 },
   ];
+  const chips = allChips.filter((chip) => chip.value === "" || chip.count > 0);
 
   return (
     <div className="page">
@@ -70,11 +71,14 @@ export function FilesPage() {
         title="文件库"
         description={
           <span className="page-head__meta">
-            <span>手机上传的所有文件都放在这里</span>
-            {data ? <span>共 {allCount} 个</span> : null}
+            <span>
+              只收文档、图片、视频和压缩包；音频统一在
+              <Link to="/recordings" className="inline-link">「录音」</Link>
+            </span>
+            {data ? <span>共 {attachmentCount} 个</span> : null}
           </span>
         }
-        actions={<UploadButton />}
+        actions={<UploadButton label="上传附件" />}
       />
 
       <div className="toolbar">
@@ -122,14 +126,14 @@ export function FilesPage() {
                 清空搜索
               </button>
             ) : (
-              <UploadButton label="上传一个文件" />
+              <Link to="/recordings" className="btn btn--secondary">去录音页</Link>
             )
           }
         >
           <p>
             {query
               ? "试试文件名里的一个词。"
-              : "录音、文档、图片和压缩包都可以上传。音频会额外整理出对话和摘要。"}
+              : "音频录音统一收在「录音」里回听和整理；文档、图片、视频和压缩包放在这里。可以点右上角上传附件。"}
           </p>
         </EmptyState>
       ) : null}

@@ -107,6 +107,65 @@ def test_upload_text_and_process(client: TestClient, app) -> None:
     assert detail["items"][0]["category"] == "合同与报价"
 
 
+def test_file_library_scope_excludes_audio(client: TestClient) -> None:
+    attachments = client.get("/api/files?scope=attachments&page_size=100").json()
+    assert attachments["total"] == 0
+    assert attachments["items"] == []
+
+    recordings = client.get("/api/recordings?page_size=100").json()
+    assert recordings["total"] == 13
+    assert all(
+        item["kind"] in {"call", "voice", "audio"} for item in recordings["items"]
+    )
+    assert {item["name"] for item in recordings["categories"]} == {"电话通话", "语音备忘"}
+
+
+def test_classification_normalization_keeps_audio_media_type(client: TestClient) -> None:
+    from app.ai_classify import normalize_rules
+    from app.ingest import normalize_library_classification
+    from app.models import ClassificationRule, FileRecord
+
+    with client.app.state.db.session() as session:
+        rule = ClassificationRule(
+            match="微信视频来电",
+            kind="video",
+            category="呼入",
+            direction="呼入",
+            device="微信视频",
+            source="ai",
+            enabled=True,
+        )
+        record = FileRecord(
+            rel_path="wechat-video-test.mp3",
+            name="微信视频来电-测试(测试)[10-27_06-18-43].mp3",
+            ext=".mp3",
+            mime="video/mp4",
+            kind="video",
+            category="呼入",
+            status="ready",
+            stage="done",
+            title="测试",
+        )
+        session.add_all([rule, record])
+        session.flush()
+        rule_id = rule.id
+        file_id = record.id
+
+    assert normalize_rules(client.app.state.db) >= 1
+    assert normalize_library_classification(client.app.state.db) >= 1
+
+    with client.app.state.db.session() as session:
+        rule = session.get(ClassificationRule, rule_id)
+        assert rule is not None
+        assert rule.kind == "call"
+        assert rule.category == "微信视频"
+        record = session.get(FileRecord, file_id)
+        assert record is not None
+        assert record.kind == "call"
+        assert record.category == "微信视频"
+        assert record.mime == "audio/mpeg"
+
+
 def test_stats_range(client: TestClient) -> None:
     stats = client.get("/api/stats?days=7").json()
     assert stats["range_days"] == 7
@@ -230,7 +289,7 @@ def test_structured_call_naming() -> None:
     assert fields["direction"] == "呼入"
     assert fields["device"] == "CallKit"
     assert fields["contact"] == "沈通"
-    assert fields["category"] == "呼入"
+    assert fields["category"] == "电话通话"
     assert fields["title"].startswith("呼入-CallKit-沈通-2026-10-27-")
 
     outgoing = structured_fields(
@@ -242,6 +301,7 @@ def test_structured_call_naming() -> None:
     assert outgoing["direction"] == "呼出"
     assert outgoing["device"] == "微信"
     assert outgoing["contact"] == "赵天赐"
+    assert outgoing["category"] == "微信语音"
     assert outgoing["title"].startswith("呼出-微信-赵天赐-2026-10-23-")
 
 

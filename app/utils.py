@@ -45,6 +45,20 @@ DOC_EXTS = {
 }
 ARCHIVE_EXTS = {".zip", ".rar", ".7z", ".tar", ".gz", ".bz2", ".xz"}
 
+AUDIO_KINDS = {"call", "voice", "audio"}
+
+# Audio scene templates. These describe where a recording came from, not its
+# media type: every one of them is still an audio file.
+AUDIO_CATEGORY_ORDER = [
+    "电话通话",
+    "微信语音",
+    "微信视频",
+    "微信群聊",
+    "语音备忘",
+    "普通音频",
+]
+AUDIO_CATEGORIES = set(AUDIO_CATEGORY_ORDER)
+
 GENERIC_TOKENS = [
     "通话录音",
     "通话记录",
@@ -167,6 +181,36 @@ def kind_for_extension(ext: str) -> str:
     if ext in DOC_EXTS:
         return "document"
     return "other"
+
+
+def audio_category(name: str, kind: str) -> str:
+    """Return the scene label for an audio recording.
+
+    The media type is decided by the file extension, so a file named
+    "微信视频来电" is still audio; this helper only decides which scene
+    template it belongs to.
+    """
+    if "语音备忘" in name:
+        return "语音备忘"
+    if "微信群聊" in name:
+        return "微信群聊"
+    if "微信视频" in name:
+        return "微信视频"
+    if "微信" in name:
+        return "微信语音"
+    if kind == "voice":
+        return "语音备忘"
+    if kind == "audio":
+        return "普通音频"
+    return "电话通话"
+
+
+def kind_matches_extension(kind: str, ext: str) -> bool:
+    """Whether a classification rule may assign this kind to this extension."""
+    base = kind_for_extension(ext)
+    if base == "audio":
+        return kind in AUDIO_KINDS
+    return kind == base
 
 
 KIND_CATEGORY = {

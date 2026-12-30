@@ -142,10 +142,12 @@ export function UploadButton({
   onDone,
   className,
   label = "上传文件",
+  accept,
 }: {
   onDone?: (item: RecordingSummary) => void;
   className?: string;
   label?: string;
+  accept?: string;
 }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [uploading, setUploading] = useState(false);
@@ -173,6 +175,7 @@ export function UploadButton({
         ref={inputRef}
         type="file"
         className="visually-hidden"
+        accept={accept}
         onChange={(event) => void handleFile(event.target.files?.[0])}
         tabIndex={-1}
         aria-hidden="true"

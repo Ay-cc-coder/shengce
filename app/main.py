@@ -14,13 +14,13 @@ from sqlalchemy import delete
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from . import __version__
-from .ai_classify import cleanup_rules
+from .ai_classify import cleanup_rules, normalize_rules
 from .ai_config import load_ai_config
 from .auth import COOKIE_NAME, LoginLimiter, verify_session
 from .config import Settings, load_settings
 from .db import init_database
 from .dav import router as dav_router
-from .ingest import scan_library
+from .ingest import normalize_library_classification, scan_library
 from .models import ActionItem
 from .pipeline import PipelineWorker
 from .routes.actions import router as actions_router
@@ -93,6 +93,14 @@ async def lifespan(app: FastAPI):
     app.state.db = db
     app.state.limiter = LoginLimiter()
     cleanup_rules(app.state.db)
+    normalized_rules = normalize_rules(app.state.db)
+    normalized_files = normalize_library_classification(app.state.db)
+    if normalized_rules or normalized_files:
+        logger.info(
+            "classification repaired: %s rules, %s files",
+            normalized_rules,
+            normalized_files,
+        )
     if not settings.demo_mode:
         with db.session() as session:
             session.execute(delete(ActionItem).where(ActionItem.source != "user"))
@@ -209,4 +217,3 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         )
 
     return app
-
