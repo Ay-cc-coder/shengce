@@ -6,6 +6,15 @@ static NSString *const AWLocalUsername = @"AudioWatch.username";
 static NSString *const AWLocalWatchPath = @"AudioWatch.watchPath";
 static NSString *const AWLocalTestedAt = @"AudioWatch.testedAt";
 static NSString *const AWLocalDeleteAfterUpload = @"AudioWatch.deleteAfterUpload";
+static NSString *const AWLocalWebUIURL = @"AudioWatch.webUIURL";
+
+static void AWRemoveWebDAVDefaults(NSUserDefaults *defaults) {
+    [defaults removeObjectForKey:AWLocalServer];
+    [defaults removeObjectForKey:AWLocalUsername];
+    [defaults removeObjectForKey:AWLocalWatchPath];
+    [defaults removeObjectForKey:AWLocalTestedAt];
+    [defaults removeObjectForKey:AWLocalDeleteAfterUpload];
+}
 
 @implementation AWConfig
 
@@ -17,6 +26,7 @@ static NSString *const AWLocalDeleteAfterUpload = @"AudioWatch.deleteAfterUpload
     config.watchPath = [defaults stringForKey:AWLocalWatchPath] ?: @"";
     config.testedAt = [defaults doubleForKey:AWLocalTestedAt];
     config.deleteAfterUpload = [defaults boolForKey:AWLocalDeleteAfterUpload];
+    config.webUIURL = [defaults stringForKey:AWLocalWebUIURL] ?: @"";
     config.hasPassword = NO;
     config.verified = NO;
     return config;
@@ -24,11 +34,8 @@ static NSString *const AWLocalDeleteAfterUpload = @"AudioWatch.deleteAfterUpload
 
 + (void)clearLocal {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
-    [defaults removeObjectForKey:AWLocalServer];
-    [defaults removeObjectForKey:AWLocalUsername];
-    [defaults removeObjectForKey:AWLocalWatchPath];
-    [defaults removeObjectForKey:AWLocalTestedAt];
-    [defaults removeObjectForKey:AWLocalDeleteAfterUpload];
+    AWRemoveWebDAVDefaults(defaults);
+    [defaults removeObjectForKey:AWLocalWebUIURL];
     [defaults synchronize];
 }
 
@@ -40,7 +47,10 @@ static NSString *const AWLocalDeleteAfterUpload = @"AudioWatch.deleteAfterUpload
     BOOL isTest = [server.lowercaseString containsString:@"trycloudflare"]
                || [username.lowercaseString isEqualToString:@"awtest"]
                || [watchPath containsString:@"AudioWatchTest"];
-    if (isTest) [self clearLocal];
+    if (isTest) {
+        AWRemoveWebDAVDefaults(defaults);
+        [defaults synchronize];
+    }
 }
 
 + (instancetype)configFromDaemonDictionary:(NSDictionary *)dictionary {
@@ -48,6 +58,7 @@ static NSString *const AWLocalDeleteAfterUpload = @"AudioWatch.deleteAfterUpload
     if (![dictionary isKindOfClass:NSDictionary.class]) return config;
     config.enabled = [dictionary[@"enabled"] boolValue];
     config.deleteAfterUpload = [dictionary[@"deleteAfterUpload"] boolValue];
+    config.webUIURL = @"";
     config.watchPath = [dictionary[@"watchPath"] isKindOfClass:NSString.class] ? dictionary[@"watchPath"] : @"";
     config.server = [dictionary[@"server"] isKindOfClass:NSString.class] ? dictionary[@"server"] : @"";
     config.username = [dictionary[@"username"] isKindOfClass:NSString.class] ? dictionary[@"username"] : @"";
@@ -65,6 +76,7 @@ static NSString *const AWLocalDeleteAfterUpload = @"AudioWatch.deleteAfterUpload
     [defaults setObject:self.watchPath ?: @"" forKey:AWLocalWatchPath];
     [defaults setDouble:self.testedAt forKey:AWLocalTestedAt];
     [defaults setBool:self.deleteAfterUpload forKey:AWLocalDeleteAfterUpload];
+    [defaults setObject:self.webUIURL ?: @"" forKey:AWLocalWebUIURL];
     [defaults synchronize];
 }
 
@@ -94,6 +106,7 @@ static NSString *const AWLocalDeleteAfterUpload = @"AudioWatch.deleteAfterUpload
         @"server": self.server ?: @"",
         @"username": self.username ?: @"",
         @"watchPath": self.watchPath ?: @"",
+        @"webUIURL": self.webUIURL ?: @"",
         @"enabled": @(self.enabled),
         @"deleteAfterUpload": @(self.deleteAfterUpload),
         @"testedAt": @(self.testedAt),
@@ -113,6 +126,7 @@ static NSString *const AWLocalDeleteAfterUpload = @"AudioWatch.deleteAfterUpload
         @"server": self.server ?: @"",
         @"username": self.username ?: @"",
         @"watchPath": self.watchPath ?: @"",
+        @"webUIURL": self.webUIURL ?: @"",
         @"testedAt": @(self.testedAt),
         @"hasPassword": @(self.hasPassword),
         @"verified": @(self.verified),

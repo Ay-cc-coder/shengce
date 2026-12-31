@@ -50,6 +50,9 @@ static NSString *AWLibraryDate(NSString *value) {
 @property(nonatomic, assign) BOOL loading;
 @property(nonatomic, assign, readwrite) AWLibraryMode mode;
 @property(nonatomic, copy) NSString *lastAutoLoginBaseURL;
+@property(nonatomic, copy) NSString *libraryAddressError;
+@property(nonatomic, assign) BOOL explicitBaseURL;
+@property(nonatomic, assign) NSUInteger sessionGeneration;
 @end
 
 @implementation AWLibraryViewController
@@ -66,6 +69,7 @@ static NSString *AWLibraryDate(NSString *value) {
     self = [super initWithNibName:nil bundle:nil];
     if (self) {
         _baseURL = [baseURL copy] ?: @"";
+        _explicitBaseURL = _baseURL.length > 0;
         _mode = mode;
         _recordings = @[];
         _actions = @[];
@@ -86,7 +90,7 @@ static NSString *AWLibraryDate(NSString *value) {
         : UINavigationItemLargeTitleDisplayModeAlways;
     self.client = [AWLibraryClient new];
 
-    [self resolveBaseURL];
+    [self refreshLibraryBaseURL];
     [self buildTable];
     [self buildLogin];
     [self updateEmptyState];
@@ -97,14 +101,21 @@ static NSString *AWLibraryDate(NSString *value) {
         [self showLoadingState:YES];
         [self loginWithPassword:saved];
     } else {
-        [self showLoginWithError:self.baseURL.length ? nil : @"请先在「设置」填写服务器地址，录音和待办会自动复用该地址。"];
+        [self showLoginWithError:[self baseProblemMessage]];
     }
 }
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    [self resolveBaseURL];
+    BOOL changed = [self refreshLibraryBaseURL];
     [self refreshBaseLabel];
+    if (changed) {
+        self.authenticated = NO;
+        self.loading = NO;
+        self.recordings = @[];
+        self.actions = @[];
+        [self showLoginWithError:[self baseProblemMessage]];
+    }
     if (self.authenticated) {
         if (self.loginView.hidden) [self reloadData];
         return;
@@ -119,7 +130,7 @@ static NSString *AWLibraryDate(NSString *value) {
         return;
     }
     if (!self.loginView.hidden && self.baseURL.length == 0) {
-        self.loginError.text = @"请先在「设置」填写服务器地址，录音和待办会自动复用该地址。";
+        self.loginError.text = [self baseProblemMessage];
         self.loginError.hidden = NO;
     }
 }
@@ -138,18 +149,40 @@ static NSString *AWLibraryDate(NSString *value) {
     return self.segment.selectedSegmentIndex == 1;
 }
 
-- (void)resolveBaseURL {
-    if (self.baseURL.length) return;
+- (NSString *)missingLibraryAddressMessage {
+    return @"请先在「设置」的「声册资料库」中填写资料库地址。";
+}
+
+- (NSString *)baseProblemMessage {
+    if (self.libraryAddressError.length) return self.libraryAddressError;
+    if (self.baseURL.length == 0) return [self missingLibraryAddressMessage];
+    return nil;
+}
+
+- (BOOL)refreshLibraryBaseURL {
+    if (self.explicitBaseURL) return NO;
     AWConfig *config = [AWConfig loadLocal];
-    NSString *raw = config.server ?: @"";
-    if (raw.length == 0) return;
-    NSString *error = nil;
-    NSURL *url = AWWebUIURLFromServer(raw, &error);
-    if (url) self.baseURL = url.absoluteString;
+    NSString *raw = [(config.webUIURL ?: @"") stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSString *next = @"";
+    NSString *addressError = nil;
+    if (raw.length) {
+        NSString *error = nil;
+        NSURL *url = AWWebUIURLFromString(raw, &error);
+        if (url) next = url.absoluteString;
+        else addressError = error ?: @"资料库地址格式不正确";
+    }
+    self.libraryAddressError = addressError;
+    BOOL changed = ![(self.baseURL ?: @"") isEqualToString:next];
+    if (changed) {
+        self.baseURL = next;
+        self.lastAutoLoginBaseURL = @"";
+        self.sessionGeneration += 1;
+    }
+    return changed;
 }
 
 - (void)refreshBaseLabel {
-    self.baseLabel.text = self.baseURL.length ? self.baseURL : @"尚未获取到服务器地址";
+    self.baseLabel.text = self.baseURL.length ? self.baseURL : @"尚未填写资料库地址";
 }
 
 - (void)buildTable {
@@ -258,7 +291,7 @@ static NSString *AWLibraryDate(NSString *value) {
                                                       secure:YES
                                                 keyboardType:UIKeyboardTypeDefault];
     self.passwordField.textField.returnKeyType = UIReturnKeyGo;
-    [self.passwordField setHintText:@"只用于读取服务器上的录音、转写和待办，不会用于 WebDAV 上传；可点「粘贴」从剪贴板填入。"];
+    [self.passwordField setHintText:@"只用于读取这个声册资料库里的录音、转写和待办，不会用于 WebDAV 上传；可点「粘贴」从剪贴板填入。"];
     self.loginError = [UILabel new];
     self.loginError.font = AWFont(UIFontTextStyleCaption1, UIFontWeightRegular);
     self.loginError.textColor = AWRustColor();
@@ -334,13 +367,16 @@ static NSString *AWLibraryDate(NSString *value) {
 
 - (void)loginWithPassword:(NSString *)password {
     if (self.baseURL.length == 0) {
-        [self showLoginWithError:@"请先在「设置」填写服务器地址，录音和待办会自动复用该地址。"];
+        [self showLoginWithError:[self baseProblemMessage]];
         return;
     }
+    self.sessionGeneration += 1;
+    NSUInteger generation = self.sessionGeneration;
     __weak typeof(self) weakSelf = self;
     [self.client loginWithBaseURL:self.baseURL password:password completion:^(BOOL success, NSError *error) {
         typeof(self) self = weakSelf;
         if (!self) return;
+        if (generation != self.sessionGeneration) return;
         if (!success) {
             [self showLoginWithError:error.localizedDescription ?: @"资料库登录失败"];
             return;
@@ -360,11 +396,13 @@ static NSString *AWLibraryDate(NSString *value) {
     if (!self.authenticated) return;
     if (self.loading) return;
     self.loading = YES;
+    NSUInteger generation = self.sessionGeneration;
     __weak typeof(self) weakSelf = self;
     if (self.mode == AWLibraryModeActions) {
         [self.client fetchActions:^(NSArray<NSDictionary *> *actions, NSError *error) {
             typeof(self) self = weakSelf;
             if (!self) return;
+            if (generation != self.sessionGeneration) return;
             if (!error) self.actions = actions ?: @[];
             [self finishLoadingWithError:error];
         }];
@@ -374,6 +412,7 @@ static NSString *AWLibraryDate(NSString *value) {
         [self.client fetchRecordings:^(NSArray<NSDictionary *> *items, NSError *error) {
             typeof(self) self = weakSelf;
             if (!self) return;
+            if (generation != self.sessionGeneration) return;
             if (!error) self.recordings = items ?: @[];
             [self finishLoadingWithError:error];
         }];
@@ -382,6 +421,7 @@ static NSString *AWLibraryDate(NSString *value) {
     [self.client fetchRecordings:^(NSArray<NSDictionary *> *items, NSError *error) {
         typeof(self) self = weakSelf;
         if (!self) return;
+        if (generation != self.sessionGeneration) return;
         if (error) {
             [self finishLoadingWithError:error];
             return;
@@ -390,6 +430,7 @@ static NSString *AWLibraryDate(NSString *value) {
         [self.client fetchActions:^(NSArray<NSDictionary *> *actions, NSError *actionError) {
             typeof(self) self = weakSelf;
             if (!self) return;
+            if (generation != self.sessionGeneration) return;
             if (!actionError) self.actions = actions ?: @[];
             [self finishLoadingWithError:actionError];
         }];

@@ -29,7 +29,7 @@ SHA-256：`1e4aee8f71461ce244b8d1d2892019fcb32a7e26b3eaa9496c81fe8e287479a0`
 
 在 TrollStore 里打开或分享这个 `.ipa` 安装。App 需要读取 `/var/mobile` 下的通话录音、语音备忘录等目录，签名时需保留 [`entitlements.plist`](entitlements.plist) 中的 `no-sandbox` 等权限；普通个人证书或 AltStore / SideStore 重签不会保留这些权限，文件夹会无法访问。
 
-从 1.0.17 起 IPA 的 Bundle ID 是 `com.liseng.audiowatch.standalone`，用于避开旧 deb 及早期 IPA 在 LaunchServices 中遗留的 `com.liseng.audiowatch` 注册记录。App 内的共享配置目录仍然是 `/var/mobile/Library/Preferences/com.liseng.audiowatch/`，已有的 WebDAV 地址、文件夹、密码和上传队列会继续使用；App 本机保存的资料库管理员密码可能需要重新输入一次。
+从 1.0.17 起 IPA 的 Bundle ID 是 `com.liseng.audiowatch.standalone`，用于避开旧 deb 及早期 IPA 在 LaunchServices 中遗留的 `com.liseng.audiowatch` 注册记录。App 内的共享配置目录仍然是 `/var/mobile/Library/Preferences/com.liseng.audiowatch/`，已有的 WebDAV 地址、文件夹、密码和上传队列会继续使用；App 本机保存的资料库管理员密码可能需要重新输入一次。1.0.22 恢复了独立的声册资料库地址，升级后如果「录音」或「待办」提示未填写地址，请在设置里补上。
 
 ### 从旧版 deb 升级
 
@@ -55,10 +55,11 @@ SHA-256：`1e4aee8f71461ce244b8d1d2892019fcb32a7e26b3eaa9496c81fe8e287479a0`
 4. 测试会依次检查：HTTPS 地址可达、账号有效、可写入（PUT 一个探针文件后 DELETE）。三项通过才会解锁开始按钮。
 5. 选择监控文件夹（支持快捷位置、上一级、手动输入路径）。文件夹浏览器会同时列出子文件夹和**所有格式**的文件；点文件可查看格式、大小和路径。
 6. 点“开始监控”。**只有测试通过并点击开始后，已有文件才会开始上传。**
+7. 如果要使用「录音」或「待办」标签，在设置页的「声册资料库」里单独填写资料库地址，例如 `https://record.example.com/` 或 `http://NAS-IP:3000/`；它和上面的 WebDAV 地址可以不同。首次进入标签时输入该资料库的管理员密码。
 
 > 在文件夹浏览器里选中文件夹本身即可；列表里的文件不需要逐个选择，上传监听的是整个文件夹。
 
-App 会保留你填写的服务器、账号、文件夹和密码；测试遗留的临时地址会被迁移清理。旧文件夹不存在时，选择器会回到 `/var/mobile/Media`。
+App 会保留你填写的 WebDAV 地址、账号、文件夹、密码和资料库地址；测试遗留的临时地址会被迁移清理。旧文件夹不存在时，选择器会回到 `/var/mobile/Media`。
 
 开始后：
 
@@ -89,14 +90,14 @@ App 会保留你填写的服务器、账号、文件夹和密码；测试遗留�
 底部标签依次是“工作台 / 录音 / 待办 / 动态 / 设置”：
 
 - 工作台：待上传、已上传、失败、最近上传四项摘要；监控状态卡片；最近 3 条上传动态。未开始监控时显示“开始自动上传”引导卡，可直接跳到设置。
-- 设置：WebDAV 连接、账号密码、测试连接、监控文件夹、开始/停止监控、上传后删除本地文件和关于。
+- 设置：WebDAV 连接、账号密码、测试连接、声册资料库地址、监控文件夹、开始/停止监控、上传后删除本地文件和关于。
 - 录音列表：标题、联系人、时间、时长、待办数量。
 - 录音详情：摘要、要点、逐句对话转写、相关待办；可在转写里选中一句话后点“添加待办”，确认后才会保存，系统不会自动生成待办。
 - 播放：音频由 App 内的后台服务下载后在本机播放；点击后详情页下方展开进度条，可拖动跳转到任意位置。
 - 待办列表：未完成/已完成，左滑可切换完成状态。待办由用户从录音对话里手动添加。
 - 首次进入“录音”或“待办”时需要输入**声册管理员密码**，保存在本机；之后打开或在标签之间切换会自动登录。
 
-资料库地址不再单独填写，直接从“设置”里的 WebDAV 服务器地址复用：去掉末尾的 `/dav` 或 `/dav/`，例如 `https://record.example.com/dav/` 会自动打开 `https://record.example.com/`。
+资料库地址在设置页的「声册资料库」卡片里单独填写，和 WebDAV 上传地址可以不同（服务器、端口和路径都可以不同）。「录音」和「待办」标签只读取这个资料库地址；WebDAV 地址只用于上传。
 
 登录密码框可点标题右侧的“粘贴”按钮从剪贴板填入，也支持系统长按粘贴菜单。
 
@@ -125,10 +126,10 @@ iOS 端位于声册仓库的 `ios/` 目录：
 
 ```bash
 git add ios/
-git commit -m "release: 录音监控 1.0.21 (IPA)"
+git commit -m "release: 录音监控 1.0.22 (IPA)"
 git push origin main
-git tag ios-v1.0.21
-git push origin ios-v1.0.20
+git tag ios-v1.0.22
+git push origin ios-v1.0.22
 ```
 
 推送 `ios-v*` 标签后，根目录的 [`.github/workflows/ios-release.yml`](../.github/workflows/ios-release.yml) 会自动创建 Release 并附上 `ios/packages/*.ipa`。更完整的说明见 [docs/PUBLISH.md](docs/PUBLISH.md)。
@@ -175,7 +176,7 @@ MIT，见 [LICENSE](LICENSE)。如果你希望使用 GPL 或其他许可证，�
 | 首页提示“旧版 root 守护进程运行中” | 在 Sileo / Zebra 里卸载旧版「录音监控」deb，再重新打开 App |
 | TrollStore 安装报 181 / Failed to add app to icon cache | 先确认旧版「录音监控」deb 已完全卸载并重启 SpringBoard；使用 1.0.16 或更新版本。若仍失败，请提供 lsd 系统日志 |
 | 后台运行一段时间后停止 | 确认没有从多任务界面强制结束 App；iOS 可能回收后台进程，重新打开后自动恢复 |
-| 资料库连接失败但 WebDAV 可用 | 在系统设置中允许本 App 使用本地网络；确认填写的是声册首页地址而不是 `/dav/` |
+| 资料库连接失败但 WebDAV 可用 | 在系统设置中允许本 App 使用本地网络；确认「设置 → 声册资料库」里填写的是声册首页地址而不是 `/dav/` 路径，并且和 WebDAV 地址分开填写 |
 | 测试提示“HTTPS 证书验证失败” | 使用受信任证书；不支持自签名证书绕过 |
 | 测试提示“账号没有写入权限” | 检查 WebDAV 目录权限、反向代理规则 |
 | 一直等待网络 | 检查 iOS 网络、WebDAV 主机与反向代理；查看系统日志中的 AudioWatch |
@@ -194,6 +195,6 @@ MIT，见 [LICENSE](LICENSE)。如果你希望使用 GPL 或其他许可证，�
 - 断网（不可达主机）显示“等待网络”：通过。
 - 恢复网络/配置后自动上传：通过。
 - 关闭 App 后守护进程继续：通过。
-- 浅色、深色、文件夹浏览器、上传动态：截图见 `docs/screenshots/`；1.0.21 的底部标签与卡片界面待真机截图后更新。
+- 浅色、深色、文件夹浏览器、上传动态：截图见 `docs/screenshots/`；1.0.21 起的底部标签与卡片界面待真机截图后更新。
 
 1.0.14 IPA 首次安装时在 TrollStore 报 181（Failed to add app to icon cache）。1.0.15 移除了没有 `Assets.car` 却声明的 `CFBundleIconName`；1.0.16 补全了主图标列表，并移除了 `no-container` 权限，改用标准 App 容器注册；1.0.17 换用新的 Bundle ID `com.liseng.audiowatch.standalone`；1.0.18 补上了真正的 `Assets.car`（由 `AppIcon.xcassets` 编译）。上传、后台保活和资料库逻辑不变。1.0.18 的编译、打包、arm64 架构、Info.plist、Assets.car、entitlements 已在构建环境检查；**真机上的 TrollStore 安装、后台保活、联网与文件夹权限仍待实机验证**。

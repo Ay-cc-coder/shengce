@@ -10,6 +10,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, assign) BOOL deleteAfterUpload;
 @property(nonatomic, copy) NSString *watchPath;
 @property(nonatomic, copy) NSString *server;
+/// Separate Shengce library (WebUI) address. This is intentionally independent
+/// from `server`, which is only the WebDAV upload endpoint.
+@property(nonatomic, copy) NSString *webUIURL;
 @property(nonatomic, copy) NSString *username;
 @property(nonatomic, copy) NSString *password;
 @property(nonatomic, copy) NSString *testFingerprint;

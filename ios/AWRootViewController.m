@@ -17,6 +17,7 @@
 @property(nonatomic, strong) AWFieldView *serverField;
 @property(nonatomic, strong) AWFieldView *accountField;
 @property(nonatomic, strong) AWFieldView *passwordField;
+@property(nonatomic, strong) AWFieldView *webUIField;
 @property(nonatomic, strong) AWChecklistView *checklist;
 @property(nonatomic, strong) AWDynamicButton *testButton;
 @property(nonatomic, strong) AWDynamicButton *startButton;
@@ -182,7 +183,7 @@
                                                    secure:NO
                                              keyboardType:UIKeyboardTypeURL];
     self.serverField.textField.returnKeyType = UIReturnKeyNext;
-    [self.serverField setHintText:@"填写反代后的 HTTPS 目录，末尾斜杠可省略；资料库会自动复用这个地址。"];
+    [self.serverField setHintText:@"填写反代后的 HTTPS 目录，末尾斜杠可省略；只用于上传。"];
     self.accountField = [[AWFieldView alloc] initWithTitle:@"账号"
                                                placeholder:@"WebDAV 账号"
                                                     secure:NO
@@ -229,6 +230,30 @@
     self.footnoteLabel.numberOfLines = 0;
     self.footnoteLabel.text = @"只接受 HTTPS。账号和密码只保存在本机，不会写入日志。";
     [connectionStack addArrangedSubview:self.footnoteLabel];
+
+    AWCardView *libraryCard = [AWCardView new];
+    UIStackView *libraryStack = libraryCard.stack;
+    [libraryStack addArrangedSubview:[self sectionHeader:@"声册资料库" actionTitle:nil action:nil]];
+    [libraryStack setCustomSpacing:12 afterView:libraryStack.arrangedSubviews.lastObject];
+
+    self.webUIField = [[AWFieldView alloc] initWithTitle:@"资料库地址"
+                                            placeholder:@"http://NAS-IP:3000/"
+                                                 secure:NO
+                                           keyboardType:UIKeyboardTypeURL];
+    self.webUIField.textField.returnKeyType = UIReturnKeyDone;
+    [self.webUIField setHintText:@"填写声册 WebUI 地址，例如 http://NAS-IP:3000/；“录音”和“待办”标签会读取这个地址。"];
+    [self.webUIField.textField addTarget:self action:@selector(webUIChanged:) forControlEvents:UIControlEventEditingChanged];
+    [libraryStack addArrangedSubview:self.webUIField];
+
+    UILabel *libraryFootnote = [UILabel new];
+    libraryFootnote.text = @"它和上面的 WebDAV 上传地址可以不同；管理员密码在首次进入“录音”或“待办”时填写，保存在本机。";
+    libraryFootnote.font = AWFont(UIFontTextStyleCaption1, UIFontWeightRegular);
+    libraryFootnote.adjustsFontForContentSizeCategory = YES;
+    libraryFootnote.textColor = AWMutedColor();
+    libraryFootnote.numberOfLines = 0;
+    [libraryStack addArrangedSubview:libraryFootnote];
+    [self.stack addArrangedSubview:libraryCard];
+    [self.stack setCustomSpacing:18 afterView:libraryCard];
 
     AWCardView *folderCard = [AWCardView new];
     UIStackView *folderStack = folderCard.stack;
@@ -505,6 +530,7 @@
     self.serverField.textField.text = self.config.server ?: @"";
     self.accountField.textField.text = self.config.username ?: @"";
     self.passwordField.textField.text = @"";
+    self.webUIField.textField.text = self.config.webUIURL ?: @"";
     self.savedPassword = [AWPasswordStore loadPassword] ?: @"";
     self.config.password = self.savedPassword;
     if (self.savedPassword.length) {
@@ -528,7 +554,11 @@
     draft.username = self.accountField.textField.text ?: @"";
     draft.watchPath = self.draftFolder ?: @"";
     draft.deleteAfterUpload = self.deleteSwitch.isOn;
+    draft.webUIURL = self.webUIField.textField.text ?: @"";
     [draft saveLocal];
+    // `stopMonitoring` later saves self.config, so keep the in-memory copy in
+    // sync with the independently edited library address.
+    if (self.config) self.config.webUIURL = draft.webUIURL;
 }
 
 - (void)updateServerButton {
@@ -540,11 +570,10 @@
 
 - (void)openServerLibrary {
     NSString *error = nil;
-    NSString *raw = self.serverField.textField.text ?: @"";
-    if (raw.length == 0) raw = self.config.server ?: @"";
-    NSURL *url = AWWebUIURLFromServer(raw, &error);
+    NSString *raw = [self.webUIField.textField.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSURL *url = AWWebUIURLFromString(raw, &error);
     if (!url) {
-        [AWToastView showMessage:(error ?: @"请先填写服务器地址") inView:self.view];
+        [AWToastView showMessage:(error ?: @"请先填写资料库地址") inView:self.view];
         return;
     }
     AWLibraryViewController *library = [[AWLibraryViewController alloc] initWithBaseURL:url.absoluteString];
@@ -554,6 +583,11 @@
         UINavigationController *navigation = [[UINavigationController alloc] initWithRootViewController:library];
         [self presentViewController:navigation animated:YES completion:nil];
     }
+}
+
+- (void)webUIChanged:(UITextField *)field {
+    if (self.suppressFieldChange) return;
+    [self saveDraftConfiguration];
 }
 
 - (void)deleteSwitchChanged:(UISwitch *)sender {
@@ -590,8 +624,10 @@
     if (![dictionary isKindOfClass:NSDictionary.class]) return;
     if (self.daemonConfigLoaded && !force) return;
     AWConfig *remote = [AWConfig configFromDaemonDictionary:dictionary];
+    NSString *localWebUI = self.webUIField.textField.text.length ? self.webUIField.textField.text : (self.config.webUIURL ?: @"");
     BOOL hasRemoteConfig = remote.server.length > 0 || remote.watchPath.length > 0 || remote.hasPassword;
     if (hasRemoteConfig) {
+        remote.webUIURL = localWebUI;
         self.config = remote;
         self.config.password = @"";
         self.draftFolder = remote.watchPath ?: self.draftFolder;
