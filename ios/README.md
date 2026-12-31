@@ -19,9 +19,9 @@ Release 页面：<https://github.com/Ay-cc-coder/shengce/releases>
 
 ### 安装包
 
-[com.liseng.audiowatch.standalone_1.0.21-unsigned.ipa](packages/com.liseng.audiowatch.standalone_1.0.21-unsigned.ipa)
+[com.liseng.audiowatch.standalone_1.0.22-unsigned.ipa](packages/com.liseng.audiowatch.standalone_1.0.22-unsigned.ipa)
 
-SHA-256：`1e4aee8f71461ce244b8d1d2892019fcb32a7e26b3eaa9496c81fe8e287479a0`
+SHA-256：`f083222530caeb574e0618f34e8c8e58a5e77df31a6e02d6faccdd16721fccd6`
 
 需要 **iOS 15+** 和 **TrollStore**。
 
