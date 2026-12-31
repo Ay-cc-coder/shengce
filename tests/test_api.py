@@ -32,6 +32,7 @@ def test_seeded_overview_and_stats(client: TestClient) -> None:
     assert payload["latest"]["kind"] == "voice" or payload["latest"]["segments"]
     assert payload["total_recordings"] == 13
     assert payload["actions"]
+    assert {item["name"] for item in payload["categories"]} == {"电话通话", "语音备忘"}
 
     stats = client.get("/api/stats?days=30").json()
     assert stats["total_calls"] == 11

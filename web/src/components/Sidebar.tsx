@@ -1,12 +1,12 @@
 import {
+  ChartBar,
   CheckSquare,
+  DeviceMobile,
   FolderOpen,
   Gauge,
-  GearSix,
-  House,
   Sparkle,
-  PhoneCall,
   SignOut,
+  SquaresFour,
   Waveform,
 } from "@phosphor-icons/react";
 import { NavLink, useNavigate } from "react-router-dom";
@@ -16,16 +16,22 @@ import type { Badges } from "../types";
 import { cx } from "../lib/format";
 
 const NAV = [
-  { to: "/", label: "总览", icon: House, end: true },
+  { to: "/", label: "工作台", icon: SquaresFour, end: true },
   { to: "/recordings", label: "录音", icon: Waveform, end: false },
-  { to: "/calls", label: "通话统计", icon: PhoneCall, end: false },
   { to: "/actions", label: "待办", icon: CheckSquare, end: false },
-  { to: "/library", label: "文件库", icon: FolderOpen, end: false },
+  { to: "/calls", label: "统计", icon: ChartBar, end: false },
+  { to: "/library", label: "附件", icon: FolderOpen, end: false },
+];
+
+const SYSTEM_NAV = [
+  { to: "/ai", label: "AI 分类", icon: Sparkle },
+  { to: "/setup", label: "接入手机", icon: DeviceMobile },
+  { to: "/system", label: "运行状态", icon: Gauge },
 ];
 
 function Brand() {
   return (
-    <NavLink to="/" className="brand" aria-label="声册，回到总览">
+    <NavLink to="/" className="brand" aria-label="声册，回到工作台">
       <span className="brand__mark" aria-hidden="true">
         <i />
         <i />
@@ -35,7 +41,7 @@ function Brand() {
       </span>
       <span className="brand__text">
         <strong>声册</strong>
-        <small>录音归档台</small>
+        <small>录音整理与转写</small>
       </span>
     </NavLink>
   );
@@ -68,7 +74,7 @@ export function Sidebar() {
             <Sparkle size={19} />
           </NavLink>
           <NavLink to="/setup" className="icon-btn" aria-label="接入手机">
-            <GearSix size={19} />
+            <DeviceMobile size={19} />
           </NavLink>
           <button type="button" className="icon-btn" onClick={() => void handleLogout()} aria-label="退出登录">
             <SignOut size={19} />
@@ -82,6 +88,7 @@ export function Sidebar() {
         </div>
 
         <nav className="sidebar__nav" aria-label="主导航">
+          <span className="sidebar__label">工作区</span>
           {NAV.map((item) => {
             const Icon = item.icon;
             return (
@@ -109,18 +116,20 @@ export function Sidebar() {
         </nav>
 
         <div className="sidebar__foot">
-          <NavLink to="/system" className="sidebar__setup">
-            <Gauge size={17} aria-hidden="true" />
-            <span>运行状态</span>
-          </NavLink>
-          <NavLink to="/ai" className="sidebar__setup">
-            <Sparkle size={17} aria-hidden="true" />
-            <span>AI 分类</span>
-          </NavLink>
-          <NavLink to="/setup" className="sidebar__setup">
-            <GearSix size={17} aria-hidden="true" />
-            <span>接入手机</span>
-          </NavLink>
+          <span className="sidebar__label">系统</span>
+          {SYSTEM_NAV.map((item) => {
+            const Icon = item.icon;
+            return (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) => cx("sidebar__setup", isActive && "is-active")}
+              >
+                <Icon size={16} aria-hidden="true" />
+                <span>{item.label}</span>
+              </NavLink>
+            );
+          })}
           <div className="sidebar__status">
             <span className={cx("dot", processing > 0 ? "dot--amber" : "dot--green")} aria-hidden="true" />
             <span>{processing > 0 ? `正在整理 ${processing} 个文件` : "接收正常"}</span>

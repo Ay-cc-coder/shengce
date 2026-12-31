@@ -9,7 +9,7 @@ from sqlalchemy.orm import selectinload
 from ..models import ActionItem, FileRecord
 from ..serializers import action_dict, file_detail, file_summary
 from ..stats import build_stats
-from ..utils import local_to_utc, local_zone
+from ..utils import AUDIO_CATEGORY_ORDER, AUDIO_KINDS, local_to_utc, local_zone
 
 router = APIRouter(prefix="/api", tags=["dashboard"])
 
@@ -52,7 +52,7 @@ def overview(request: Request) -> dict:
     with db.session() as session:
         audio_rows = session.scalars(
             select(FileRecord)
-            .where(FileRecord.kind.in_({"call", "voice", "audio"}))
+            .where(FileRecord.kind.in_(AUDIO_KINDS))
             .options(
                 selectinload(FileRecord.contact),
                 selectinload(FileRecord.actions),
@@ -86,8 +86,24 @@ def overview(request: Request) -> dict:
         total_recordings = session.scalar(
             select(func.count())
             .select_from(FileRecord)
-            .where(FileRecord.kind.in_({"call", "voice", "audio"}))
+            .where(FileRecord.kind.in_(AUDIO_KINDS))
         ) or 0
+        category_rows = session.execute(
+            select(FileRecord.category, func.count())
+            .where(FileRecord.kind.in_(AUDIO_KINDS))
+            .group_by(FileRecord.category)
+        ).all()
+        category_counts = {name or "未分类": count for name, count in category_rows}
+        categories = [
+            {"name": name, "count": category_counts.pop(name)}
+            for name in AUDIO_CATEGORY_ORDER
+            if category_counts.get(name)
+        ]
+        categories.extend(
+            {"name": name, "count": count}
+            for name, count in sorted(category_counts.items())
+            if count
+        )
         failed = session.scalar(
             select(func.count())
             .select_from(FileRecord)
@@ -124,5 +140,6 @@ def overview(request: Request) -> dict:
             "total_files": total_files,
             "total_recordings": total_recordings,
             "today_count": today_count,
+            "categories": categories,
         }
     return payload

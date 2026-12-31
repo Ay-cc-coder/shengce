@@ -128,6 +128,7 @@ export interface Overview {
   total_files: number;
   total_recordings: number;
   today_count: number;
+  categories: CategoryCount[];
 }
 
 export interface Badges {

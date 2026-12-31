@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CheckSquare, ClockCounterClockwise, Flag } from "@phosphor-icons/react";
+import { CheckSquare, ClockCounterClockwise, Flag, Waveform as WaveformIcon } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { useApi, useRefreshEvent } from "../lib/hooks";
 import type { ActionItem } from "../types";
@@ -82,6 +82,12 @@ export function ActionsPage() {
             <span>{openItems.length ? `${openItems.length} 件等你处理` : "手头是空的"}</span>
             {doneItems.length ? <span>已完成 {doneItems.length} 件</span> : null}
           </span>
+        }
+        actions={
+          <Link to="/recordings" className="btn btn--secondary btn--small">
+            <WaveformIcon size={15} aria-hidden="true" />
+            从录音添加
+          </Link>
         }
       />
 

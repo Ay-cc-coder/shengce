@@ -20,8 +20,8 @@ export function RecordingsPage() {
   const contactId = params.get("contact") || "";
   const contactName = params.get("contactName") || "";
   const quality = params.get("quality") || "";
+  const category = params.get("category") || "";
   const toast = useToast();
-  const [category, setCategory] = useState("");
   const [query, setQuery] = useState("");
   const debouncedQuery = useDebounced(query, 280);
   const [page, setPage] = useState(1);
@@ -45,6 +45,15 @@ export function RecordingsPage() {
   useRefreshEvent(reload);
   const badCount = useApi<{ count: number }>("/api/recordings/bad/count", { pollMs: 12000 });
 
+  const setCategory = (value: string) => {
+    const next = new URLSearchParams(params);
+    if (value) next.set("category", value);
+    else next.delete("category");
+    setParams(next, { replace: true });
+    setPage(1);
+    setItems([]);
+  };
+
   useEffect(() => {
     document.title = "录音 · 声册";
   }, []);
@@ -53,15 +62,6 @@ export function RecordingsPage() {
     setPage(1);
     setItems([]);
   }, [category, quality, contactId, debouncedQuery]);
-
-  useEffect(() => {
-    if (!data || !category) return;
-    if (!data.categories.some((item) => item.name === category)) {
-      setCategory("");
-      setPage(1);
-      setItems([]);
-    }
-  }, [data, category]);
 
   useEffect(() => {
     if (!data) return;
@@ -85,7 +85,7 @@ export function RecordingsPage() {
 
   const handleQueryChange = (value: string) => {
     setQuery(value);
-    // Searching is global: don't keep a stale direction/type filter that
+    // Searching is global: don't keep a stale scene filter that
     // hides matching calls (e.g. searching 老妈 while 语音备忘 is selected).
     if (value.trim() && category) {
       setCategory("");
@@ -99,7 +99,6 @@ export function RecordingsPage() {
     } else {
       next.set("quality", "bad");
       next.delete("category");
-      setCategory("");
     }
     setParams(next, { replace: true });
     setPage(1);
@@ -142,7 +141,11 @@ export function RecordingsPage() {
         title="录音"
         description={
           <span className="page-head__meta">
-            <span>{contactName ? `与 ${contactName} 的通话` : "按时间回听，转写和待办都在里面"}</span>
+            <span>
+              {contactName
+                ? `与 ${contactName} 的通话`
+                : "按场景分类整理；点开一段录音，查看转写并记下待办"}
+            </span>
             {data ? <span>共 {data.total} 段</span> : null}
           </span>
         }

@@ -717,7 +717,7 @@ export function RecordingPage() {
 
           <section className="rail-section">
             <div className="section-heading section-heading--tight">
-              <h2>需要你处理</h2>
+              <h2>待办</h2>
               <span className="section-count">{data.action_open}</span>
               <div className="section-heading__spacer" />
               <button type="button" className="btn btn--ghost btn--small" onClick={() => openActionDraft()}>
@@ -738,7 +738,7 @@ export function RecordingPage() {
                   ))}
               </div>
             ) : (
-              <p className="muted rail-clear">这段没有需要你处理的事。</p>
+              <p className="muted rail-clear">这段还没有待办。在对话里选中一句话，点「+ 待办」添加。</p>
             )}
           </section>
 

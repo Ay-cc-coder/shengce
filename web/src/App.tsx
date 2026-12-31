@@ -37,7 +37,7 @@ function BootScreen() {
         </span>
         <span className="brand__text">
           <strong>声册</strong>
-          <small>录音归档台</small>
+          <small>录音整理与转写</small>
         </span>
       </div>
       <div className="boot__line" />

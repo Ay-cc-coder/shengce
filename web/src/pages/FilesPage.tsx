@@ -51,7 +51,7 @@ export function FilesPage() {
   useRefreshEvent(reload);
 
   useEffect(() => {
-    document.title = "文件库 · 声册";
+    document.title = "附件 · 声册";
   }, []);
 
   const counts = data?.kind_counts || {};
@@ -68,7 +68,7 @@ export function FilesPage() {
   return (
     <div className="page">
       <PageHead
-        title="文件库"
+        title="附件"
         description={
           <span className="page-head__meta">
             <span>
@@ -107,7 +107,7 @@ export function FilesPage() {
 
       {error ? (
         <EmptyState
-          title="文件库没有加载出来"
+          title="附件没有加载出来"
           action={<button type="button" className="btn btn--primary" onClick={reload}>再试一次</button>}
         >
           <p>{error}</p>
@@ -119,7 +119,7 @@ export function FilesPage() {
       {!error && !loading && data && data.items.length === 0 ? (
         <EmptyState
           icon={<FolderOpen size={26} />}
-          title={query ? "没有找到文件" : "文件库还是空的"}
+          title={query ? "没有找到文件" : "还没有附件"}
           action={
             query ? (
               <button type="button" className="btn btn--secondary" onClick={() => setQuery("")}>

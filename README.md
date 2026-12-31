@@ -12,25 +12,26 @@
 | **声册服务器** | 仓库根目录 | FastAPI + React，Docker 部署；WebDAV 接收、转写、摘要、待办和通话统计 |
 | **iPhone 端「录音监控」** | [`ios/`](ios/) | 独立 TrollStore IPA，App 内集成上传与资料库服务，不再需要越狱 root 守护进程；选择文件夹后通过 HTTPS WebDAV 上传，安装包在 `ios/packages/`，使用说明见 [`ios/README.md`](ios/README.md) |
 
-![总览](docs/screenshots/01-overview-fold.jpg)
+![工作台](docs/screenshots/01-overview-fold.jpg)
 
 ## 能做什么
 
 - **接收**：内置 WebDAV，手机上的「录音监控」客户端直接把文件传进来；同名覆盖，探针文件不进入资料库。
+- **工作台**：今日收录、录音总数、待办和处理队列摘要；最近一段录音与场景分类概览，完整列表只在“录音”页。
 - **分类**：媒体类型只由扩展名决定（文件名里的“微信视频来电”仍然是音频）；音频再按录音场景分为电话通话、微信语音、微信视频、微信群聊、语音备忘、普通音频。文档按内容给出分类标签。
 - **转写**：使用 faster-whisper / SenseVoice / Qwen3-ASR 在本机转写中文，生成带时间码的对话。
 - **对话**：按微信聊天框的方式左右展示；点击时间码跳转到对应音频；自动分段后可手动改名或交换双方。
 - **摘要**：生成 2–3 句摘要、要点和主题；可选接入 OpenAI 兼容模型，不配置则完全在本机按规则整理。
 - **待办**：不再自动把每段录音变成待办；在对话里点“+ 待办”，选择原话、填写截止日期，才会进入待办列表。
-- **通话统计**：常联系人排行、通话量趋势、来电时段、单日通话分布；支持 7 / 30 / 90 天。
-- **文件库**：文档、图片、视频和压缩包等非音频附件在这里归档和下载；音频统一在“录音”里回听和整理，避免两个板块重复。
+- **统计**：常联系人排行、通话量趋势、来电时段、单日通话分布；支持 7 / 30 / 90 天。
+- **附件**：文档、图片、视频和压缩包等非音频附件在这里归档和下载；音频统一在“录音”里回听和整理，避免两个板块重复。
 - **运行状态**：WebUI 实时显示容器 CPU、内存、NAS 内存、队列、GPU 显存/利用率和当前识别设备。
 - **AI 分类**：在 WebUI 填写任意 OpenAI 兼容接口的地址、Key 和模型，AI 只读取文件名归纳词表规则；以后的新文件先按规则分类，不再每条都调用模型。
 - **私人部署**：单用户密码登录，数据只保存在 `data/`；默认不向外部服务发送任何内容。
 
-| 录音详情：对话与摘要 | 通话统计：频繁联系的人 |
+| 录音详情：对话与摘要 | 统计：频繁联系的人 |
 | --- | --- |
-| ![录音详情](docs/screenshots/03b-call-detail.jpg) | ![通话统计](docs/screenshots/04-calls.jpg) |
+| ![录音详情](docs/screenshots/03b-call-detail.jpg) | ![统计](docs/screenshots/04-calls.jpg) |
 
 | 待办 | 接入手机 |
 | --- | --- |
@@ -38,7 +39,7 @@
 
 手机上的布局会收成单列，播放条停在底部导航之上：
 
-![手机总览](docs/screenshots/08-mobile-overview.jpg)
+![手机工作台](docs/screenshots/08-mobile-overview.jpg)
 
 > 截图里的联系人和对话均为虚构演示数据，界面中的“演示”标记也会出现在这些录音上。
 
@@ -465,7 +466,7 @@ START_WORKER=0 \
 cd web && npm run typecheck && npm run build
 ```
 
-当前测试覆盖：登录与权限、演示数据、录音列表/详情/搜索、音频 Range、说话人修改、待办勾选、文本上传与文档分类、音频分类归一与规则约束、文件库附件范围、统计范围、WebDAV PROPFIND/PUT/MKCOL/DELETE、探针忽略、路径穿越、文件名日期/联系人解析。
+当前测试覆盖：登录与权限、演示数据、录音列表/详情/搜索、音频 Range、说话人修改、待办勾选、文本上传与文档分类、音频分类归一与规则约束、附件范围、统计范围、WebDAV PROPFIND/PUT/MKCOL/DELETE、探针忽略、路径穿越、文件名日期/联系人解析。
 
 ### 截图
 
@@ -504,7 +505,7 @@ git push origin ios-v1.0.18
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| `GET` | `/api/overview` | 总览（最新录音、待办、30 天统计） |
+| `GET` | `/api/overview` | 工作台（最新录音、待办、场景分类、30 天统计） |
 | `GET` | `/api/recordings` | 录音列表，支持 `q` / `kind` / `contact_id` / 分页 |
 | `GET` | `/api/recordings/{id}` | 录音详情、对话、摘要、待办 |
 | `PATCH` | `/api/recordings/{id}` | 修改联系人 / 标题 |
@@ -513,8 +514,8 @@ git push origin ios-v1.0.18
 | `GET` | `/api/recordings/{id}/audio` | 音频流（支持 Range） |
 | `GET` | `/api/actions` | 待办列表 |
 | `PATCH` | `/api/actions/{id}` | 完成 / 取消完成 |
-| `GET` | `/api/stats?days=30` | 通话统计 |
-| `GET` | `/api/files` | 文件库 |
+| `GET` | `/api/stats?days=30` | 统计 |
+| `GET` | `/api/files` | 附件（`scope=attachments` 排除音频） |
 | `POST` | `/api/upload` | 手动上传 |
 | `GET` | `/api/setup` | 接入信息 |
 | `*` | `/dav/...` | WebDAV（Basic Auth） |

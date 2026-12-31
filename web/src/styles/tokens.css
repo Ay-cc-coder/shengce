@@ -1,43 +1,44 @@
 :root {
-  --paper: #efe7d8;
-  --paper-deep: #e6dac6;
-  --paper-deeper: #ddcfb8;
-  --surface: #f8f2e6;
-  --surface-strong: #fdf9f0;
-  --ink: #1f1913;
-  --ink-soft: #443a2e;
-  --muted: #726451;
-  --muted-2: #766650;
-  --rule: #d3c3ab;
-  --rule-strong: #b7a284;
-  --amber: #a9681c;
-  --amber-bright: #d99a43;
-  --amber-deep: #7c4a10;
-  --amber-wash: #f1e1c4;
-  --deck: #19130e;
-  --deck-2: #241b13;
-  --deck-3: #302419;
-  --deck-text: #f4ead8;
-  --deck-muted: #b8a98f;
-  --deck-rule: #3a2b1d;
-  --signal: #3d6b50;
-  --signal-soft: #dce6d8;
-  --alert: #a44830;
-  --alert-soft: #f1ded6;
-  --focus: #2f5d62;
-  --white: #fffdf7;
+  --paper: #f4f1eb;
+  --paper-deep: #ede8df;
+  --paper-deeper: #e4ded3;
+  --surface: #ffffff;
+  --surface-strong: #ffffff;
+  --ink: #1c1915;
+  --ink-soft: #403a32;
+  --muted: #736c61;
+  --muted-2: #8a8175;
+  --rule: #e8e2d8;
+  --rule-strong: #d6cec0;
+  --amber: #b46b1c;
+  --amber-bright: #e1a24d;
+  --amber-deep: #84490c;
+  --amber-wash: #f6ead8;
+  --deck: #1b1815;
+  --deck-2: #25201b;
+  --deck-3: #322a21;
+  --deck-text: #f7f2e8;
+  --deck-muted: #c2b5a3;
+  --deck-rule: #3c3227;
+  --signal: #3e7658;
+  --signal-soft: #e4efe8;
+  --alert: #b34d35;
+  --alert-soft: #f6e5df;
+  --focus: #36686d;
+  --white: #ffffff;
 
   --font-sans: "IBM Plex Sans Variable", "IBM Plex Sans", "PingFang SC", "Hiragino Sans GB",
     "Noto Sans CJK SC", "Microsoft YaHei", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono", "SF Mono", "JetBrains Mono", ui-monospace, monospace;
 
-  --sidebar: 232px;
-  --radius-sm: 6px;
-  --radius-md: 9px;
-  --radius-lg: 14px;
-  --radius-deck: 18px;
-  --shadow-soft: 0 20px 48px -30px rgba(31, 25, 19, 0.5);
-  --shadow-bar: 0 -16px 40px -26px rgba(31, 25, 19, 0.65);
+  --sidebar: 244px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-deck: 20px;
+  --shadow-soft: 0 1px 2px rgba(28, 25, 21, 0.04), 0 18px 42px -32px rgba(28, 25, 21, 0.35);
+  --shadow-card: 0 1px 2px rgba(28, 25, 21, 0.035), 0 10px 26px -24px rgba(28, 25, 21, 0.28);
+  --shadow-bar: 0 -16px 40px -26px rgba(28, 25, 21, 0.65);
 
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
