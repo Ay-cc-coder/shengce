@@ -21,9 +21,9 @@ Release 页面：<https://github.com/Ay-cc-coder/shengce/releases>
 
 推荐安装带 TrollStore entitlements 的签名包（需要读取系统录音目录）：
 
-[com.liseng.audiowatch.standalone_1.0.24.ipa](packages/com.liseng.audiowatch.standalone_1.0.24.ipa)
+[com.liseng.audiowatch.standalone_1.0.25.ipa](packages/com.liseng.audiowatch.standalone_1.0.25.ipa)
 
-SHA-256：`2e5f367b3fa6222b90a5cb6403ecd2b0c4b21774a2fb0fdbbe2006e337e68c5f`
+SHA-256：`789b911cd86342da0f896fb84a71858b9a8e8b12e2694f971d51eb72d3b0dcf5`
 
 需要 **iOS 15+** 和 **TrollStore**。
 
@@ -31,11 +31,11 @@ SHA-256：`2e5f367b3fa6222b90a5cb6403ecd2b0c4b21774a2fb0fdbbe2006e337e68c5f`
 
 如果只安装未签名包，iOS 会以沙盒方式运行，打开 `/var/mobile` 文件夹时会提示“没有查看权限”。需要使用未签名包自行签名时，请同时保留上述 entitlements：
 
-[com.liseng.audiowatch.standalone_1.0.24-unsigned.ipa](packages/com.liseng.audiowatch.standalone_1.0.24-unsigned.ipa)
+[com.liseng.audiowatch.standalone_1.0.25-unsigned.ipa](packages/com.liseng.audiowatch.standalone_1.0.25-unsigned.ipa)
 
-SHA-256：`30b96a01df9aef478a166bef8a3426341e3866063470ecd387cce2fe2b7c4356`
+SHA-256：`f48af70099cf1385ba677394ceb6cd0217698ce43e527dda0ff42ea9058b94ea`
 
-> 1.0.22 及更早的未签名包无法读取 `/var/mobile`。如果已经安装了 1.0.22，请改用上面的 1.0.24 签名包。
+> 1.0.22 及更早的未签名包无法读取 `/var/mobile`。如果已经安装了 1.0.22，请改用上面的 1.0.25 签名包。
 
 从 1.0.17 起 IPA 的 Bundle ID 是 `com.liseng.audiowatch.standalone`，用于避开旧 deb 及早期 IPA 在 LaunchServices 中遗留的 `com.liseng.audiowatch` 注册记录。App 内的共享配置目录仍然是 `/var/mobile/Library/Preferences/com.liseng.audiowatch/`，已有的 WebDAV 地址、文件夹、密码和上传队列会继续使用；App 本机保存的资料库管理员密码可能需要重新输入一次。1.0.22 恢复了独立的声册资料库地址，升级后如果「录音」或「待办」提示未填写地址，请在设置里补上。
 
@@ -107,7 +107,7 @@ App 会保留你填写的 WebDAV 地址、账号、文件夹、密码和资料�
 
 资料库地址在设置页的「声册资料库」卡片里单独填写，和 WebDAV 上传地址可以不同（服务器、端口和路径都可以不同）。「录音」和「待办」标签只读取这个资料库地址；WebDAV 地址只用于上传。资料库地址会独立保存在本机，编辑、失去焦点、切换标签和 App 切到后台时都会写入，不会变回 WebDAV 地址。
 
-登录密码框可点标题右侧的“粘贴”按钮从剪贴板填入，也支持系统长按粘贴菜单；iOS 16 及以上使用系统粘贴控件，不依赖剪贴板授权弹窗。
+登录密码框可点标题右侧的“粘贴”按钮从剪贴板填入，也支持系统长按粘贴菜单；iOS 16 及以上使用系统粘贴控件，由系统把文本直接交给密码框，不再依赖输入框自身的粘贴能力和剪贴板授权弹窗。
 
 ## 文件规则
 
@@ -134,10 +134,10 @@ iOS 端位于声册仓库的 `ios/` 目录：
 
 ```bash
 git add ios/
-git commit -m "release: 录音监控 1.0.24 (IPA)"
+git commit -m "release: 录音监控 1.0.25 (IPA)"
 git push origin main
-git tag ios-v1.0.24
-git push origin ios-v1.0.24
+git tag ios-v1.0.25
+git push origin ios-v1.0.25
 ```
 
 推送 `ios-v*` 标签后，根目录的 [`.github/workflows/ios-release.yml`](../.github/workflows/ios-release.yml) 会自动创建 Release 并附上 `ios/packages/*.ipa`。更完整的说明见 [docs/PUBLISH.md](docs/PUBLISH.md)。
@@ -186,7 +186,7 @@ MIT，见 [LICENSE](LICENSE)。如果你希望使用 GPL 或其他许可证，�
 | 后台运行一段时间后停止 | 确认没有从多任务界面强制结束 App；iOS 可能回收后台进程，重新打开后自动恢复 |
 | 资料库连接失败但 WebDAV 可用 | 在系统设置中允许本 App 使用本地网络；确认「设置 → 声册资料库」里填写的是声册首页地址而不是 `/dav/` 路径，并且和 WebDAV 地址分开填写 |
 | 选择文件夹提示没有查看“Media”的权限 | 当前安装的是未签名 IPA：iOS 沙盒无法读取 `/var/mobile`。改用带 entitlements 的签名包，自行签名时保留 [`entitlements.plist`](entitlements.plist) |
-| 资料库登录页“粘贴”不生效 | 升级到 1.0.24；iOS 16 及以上使用系统粘贴控件。如果仍不生效，长按密码框使用系统粘贴菜单 |
+| 资料库登录页“粘贴”不生效 | 升级到 1.0.25，并确认系统设置 → 录音监控 → 从其他 App 粘贴 为“允许”；如果仍不生效，请点密码框右上角的“粘贴”按钮 |
 | 测试提示“HTTPS 证书验证失败” | 使用受信任证书；不支持自签名证书绕过 |
 | 测试提示“账号没有写入权限” | 检查 WebDAV 目录权限、反向代理规则 |
 | 一直等待网络 | 检查 iOS 网络、WebDAV 主机与反向代理；查看系统日志中的 AudioWatch |
