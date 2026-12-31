@@ -58,7 +58,7 @@ jobs:
               ONLY_ACTIVE_ARCH=NO
           } 2>&1 | tee build.log
 
-      - name: Package unsigned IPA
+      - name: Package unsigned and entitlements-signed IPAs
         run: |
           set -euo pipefail
           {
@@ -72,12 +72,20 @@ jobs:
             VERSION=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$APP/Info.plist")
             PACKAGE_DIR="$GITHUB_WORKSPACE/ios/packages"
 
-            rm -rf "$RUNNER_TEMP/package-unsigned"
-            mkdir -p "$RUNNER_TEMP/package-unsigned/Payload"
+            rm -rf "$RUNNER_TEMP/package-unsigned" "$RUNNER_TEMP/package-signed"
+            mkdir -p "$RUNNER_TEMP/package-unsigned/Payload" "$RUNNER_TEMP/package-signed/Payload"
             cp -R "$APP" "$RUNNER_TEMP/package-unsigned/Payload/"
             (cd "$RUNNER_TEMP/package-unsigned" && zip -qry "$PACKAGE_DIR/${BUNDLE_ID}_${VERSION}-unsigned.ipa" Payload)
 
+            echo "Signing with ad-hoc identity and iOS entitlements..."
+            codesign --force --sign - --timestamp=none --generate-entitlement-der \
+              --entitlements ios/entitlements.plist "$APP"
+            codesign -d --entitlements :- "$APP" || true
+            cp -R "$APP" "$RUNNER_TEMP/package-signed/Payload/"
+            (cd "$RUNNER_TEMP/package-signed" && zip -qry "$PACKAGE_DIR/${BUNDLE_ID}_${VERSION}.ipa" Payload)
+
             ls -l "$PACKAGE_DIR"
+            unzip -l "$PACKAGE_DIR/${BUNDLE_ID}_${VERSION}.ipa" | head -20
             unzip -l "$PACKAGE_DIR/${BUNDLE_ID}_${VERSION}-unsigned.ipa" | head -20
           } 2>&1 | tee ios/package.log
 

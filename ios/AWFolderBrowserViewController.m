@@ -282,13 +282,19 @@ static NSString *AWStandardMobilePath(NSString *path) {
     }
     BOOL isDir = NO;
     if (![NSFileManager.defaultManager fileExistsAtPath:safePath isDirectory:&isDir] || !isDir) {
-        [self showError:@"这个文件夹不存在或无法访问"];
+        [self showError:@"这个文件夹不存在，或当前 App 没有访问 /var/mobile 的权限。"];
         return;
     }
     NSError *error = nil;
     NSArray<NSString *> *names = [NSFileManager.defaultManager contentsOfDirectoryAtPath:safePath error:&error];
     if (!names) {
-        [self showError:error.localizedDescription ?: @"无法读取这个文件夹"];
+        BOOL permissionDenied = [error.domain isEqualToString:NSCocoaErrorDomain] &&
+            (error.code == NSFileReadNoPermissionError || error.code == NSFileWriteNoPermissionError);
+        if (permissionDenied) {
+            [self showError:@"当前 App 没有访问 /var/mobile 的权限。请安装带 entitlements 的签名版本，或在重新签名时保留 no-sandbox 和文件绝对路径读写权限。"];
+        } else {
+            [self showError:error.localizedDescription ?: @"无法读取这个文件夹"];
+        }
         return;
     }
     NSMutableArray *folders = [NSMutableArray array];
