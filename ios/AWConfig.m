@@ -6,7 +6,6 @@ static NSString *const AWLocalUsername = @"AudioWatch.username";
 static NSString *const AWLocalWatchPath = @"AudioWatch.watchPath";
 static NSString *const AWLocalTestedAt = @"AudioWatch.testedAt";
 static NSString *const AWLocalDeleteAfterUpload = @"AudioWatch.deleteAfterUpload";
-static NSString *const AWLocalWebUIURL = @"AudioWatch.webUIURL";
 
 @implementation AWConfig
 
@@ -18,7 +17,6 @@ static NSString *const AWLocalWebUIURL = @"AudioWatch.webUIURL";
     config.watchPath = [defaults stringForKey:AWLocalWatchPath] ?: @"";
     config.testedAt = [defaults doubleForKey:AWLocalTestedAt];
     config.deleteAfterUpload = [defaults boolForKey:AWLocalDeleteAfterUpload];
-    config.webUIURL = [defaults stringForKey:AWLocalWebUIURL] ?: @"";
     config.hasPassword = NO;
     config.verified = NO;
     return config;
@@ -31,7 +29,6 @@ static NSString *const AWLocalWebUIURL = @"AudioWatch.webUIURL";
     [defaults removeObjectForKey:AWLocalWatchPath];
     [defaults removeObjectForKey:AWLocalTestedAt];
     [defaults removeObjectForKey:AWLocalDeleteAfterUpload];
-    [defaults removeObjectForKey:AWLocalWebUIURL];
     [defaults synchronize];
 }
 
@@ -51,7 +48,6 @@ static NSString *const AWLocalWebUIURL = @"AudioWatch.webUIURL";
     if (![dictionary isKindOfClass:NSDictionary.class]) return config;
     config.enabled = [dictionary[@"enabled"] boolValue];
     config.deleteAfterUpload = [dictionary[@"deleteAfterUpload"] boolValue];
-    config.webUIURL = @"";
     config.watchPath = [dictionary[@"watchPath"] isKindOfClass:NSString.class] ? dictionary[@"watchPath"] : @"";
     config.server = [dictionary[@"server"] isKindOfClass:NSString.class] ? dictionary[@"server"] : @"";
     config.username = [dictionary[@"username"] isKindOfClass:NSString.class] ? dictionary[@"username"] : @"";
@@ -69,7 +65,6 @@ static NSString *const AWLocalWebUIURL = @"AudioWatch.webUIURL";
     [defaults setObject:self.watchPath ?: @"" forKey:AWLocalWatchPath];
     [defaults setDouble:self.testedAt forKey:AWLocalTestedAt];
     [defaults setBool:self.deleteAfterUpload forKey:AWLocalDeleteAfterUpload];
-    [defaults setObject:self.webUIURL ?: @"" forKey:AWLocalWebUIURL];
     [defaults synchronize];
 }
 
@@ -118,7 +113,6 @@ static NSString *const AWLocalWebUIURL = @"AudioWatch.webUIURL";
         @"server": self.server ?: @"",
         @"username": self.username ?: @"",
         @"watchPath": self.watchPath ?: @"",
-        @"webUIURL": self.webUIURL ?: @"",
         @"testedAt": @(self.testedAt),
         @"hasPassword": @(self.hasPassword),
         @"verified": @(self.verified),

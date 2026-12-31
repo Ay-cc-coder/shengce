@@ -22,13 +22,29 @@ def _payload(request: Request) -> dict:
     )
 
 
+def _reset_all_models() -> None:
+    reset_model()
+    try:
+        from ..sensevoice import reset_model as reset_sensevoice
+
+        reset_sensevoice()
+    except Exception:
+        pass
+    try:
+        from ..qwen3asr import reset_model as reset_qwen3
+
+        reset_qwen3()
+    except Exception:
+        pass
+
+
 @router.get("")
 def get_system(request: Request) -> dict:
     return _payload(request)
 
 
 class ASRUpdate(BaseModel):
-    engine: str = Field(default="faster", pattern="^(faster|sensevoice)$")
+    engine: str = Field(default="faster", pattern="^(faster|sensevoice|qwen3)$")
     device: str = Field(default="cpu", pattern="^(cpu|cuda)$")
     device_index: int = Field(default=0, ge=0, le=16)
     model: Optional[str] = Field(default=None, max_length=40)
@@ -37,23 +53,18 @@ class ASRUpdate(BaseModel):
 @router.post("/asr")
 def update_asr(request: Request, body: ASRUpdate) -> dict:
     settings = request.app.state.settings
-    if body.engine == "sensevoice":
+    if body.engine in {"sensevoice", "qwen3"}:
+        model = "sensevoice-small" if body.engine == "sensevoice" else "qwen3-asr-0.6b"
         data = save_runtime(
             settings,
-            engine="sensevoice",
+            engine=body.engine,
             device="cpu",
             device_index=0,
-            model="sensevoice-small",
+            model=model,
             compute_type="int8",
         )
         apply_runtime(settings, data)
-        reset_model()
-        try:
-            from ..sensevoice import reset_model as reset_sensevoice
-
-            reset_sensevoice()
-        except Exception:
-            pass
+        _reset_all_models()
         return _payload(request)
     model = (body.model or settings.whisper_model).strip()
     if model not in ALLOWED_MODELS:
@@ -79,7 +90,7 @@ def update_asr(request: Request, body: ASRUpdate) -> dict:
         compute_type=compute_type,
     )
     apply_runtime(settings, data)
-    reset_model()
+    _reset_all_models()
     return _payload(request)
 
 

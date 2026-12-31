@@ -3,8 +3,6 @@ import {
   ArrowRight,
   CheckSquare,
   Link as LinkIcon,
-  PhoneCall,
-  Plus,
 } from "@phosphor-icons/react";
 import { Link } from "react-router-dom";
 import { usePlayer } from "../contexts";
@@ -14,7 +12,6 @@ import {
   cx,
   formatDateTime,
   formatDuration,
-  formatDurationLong,
   formatMonthDay,
   progressFor,
   weekdayName,
@@ -28,7 +25,6 @@ import {
   StatusPill,
   Tag,
 } from "../components/ui";
-import { RecordingRows } from "../components/RecordingRow";
 import { Waveform } from "../components/Waveform";
 import { ActionRow } from "../components/ActionRow";
 
@@ -93,7 +89,6 @@ export function OverviewPage() {
   const progress = trackActive
     ? progressFor(player.time, player.duration || latest?.duration || 0)
     : 0;
-  const topContact = data.stats.top_contacts[0];
   const now = new Date();
 
   if (!latest && data.total_recordings === 0) {
@@ -284,51 +279,6 @@ export function OverviewPage() {
           </div>
         </aside>
       </div>
-
-      <section className="stats-strip" aria-label="最近七天通话">
-        <div className="stats-strip__label">
-          <PhoneCall size={17} aria-hidden="true" />
-          最近 30 天
-        </div>
-        <div className="stats-strip__items">
-          <span><strong className="mono">{data.stats.total_calls}</strong> 通电话</span>
-          <span><strong className="mono">{formatDurationLong(data.stats.total_duration)}</strong> 通话时长</span>
-          <span>
-            {topContact ? (
-              <>
-                最常联系 <strong>{topContact.contact.name}</strong>
-                <span className="muted"> {topContact.calls} 次</span>
-              </>
-            ) : (
-              "还没有通话记录"
-            )}
-          </span>
-        </div>
-        <Link to="/calls" className="stats-strip__link">
-          看通话统计
-          <ArrowRight size={14} aria-hidden="true" />
-        </Link>
-      </section>
-
-      <section className="section">
-        <div className="section-heading">
-          <h2>最近的录音</h2>
-          <Link to="/recordings" className="section-heading__link">
-            全部录音
-            <ArrowRight size={14} aria-hidden="true" />
-          </Link>
-        </div>
-        {data.recent.length ? (
-          <RecordingRows items={data.recent} showDay />
-        ) : (
-          <EmptyState
-            compact
-            icon={<Plus size={22} />}
-            title="还没有录音"
-            action={<Link to="/recordings" className="btn btn--secondary">去录音页</Link>}
-          />
-        )}
-      </section>
 
       <p className="page-footnote">
         自动整理可能有误，重要事项请以原话为准。

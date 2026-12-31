@@ -17,6 +17,10 @@
 - (CGRect)rightViewRectForBounds:(CGRect)bounds {
     return CGRectMake(CGRectGetMaxX(bounds) - 48, 0, 48, CGRectGetHeight(bounds));
 }
+- (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
+    if (action == @selector(paste:)) return YES;
+    return [super canPerformAction:action withSender:sender];
+}
 @end
 
 @interface AWFieldView () <UITextFieldDelegate>
@@ -25,6 +29,7 @@
 @property(nonatomic, strong) UILabel *hintLabel;
 @property(nonatomic, strong) UIView *fieldBox;
 @property(nonatomic, strong) UIButton *revealButton;
+@property(nonatomic, strong) UIButton *pasteButton;
 @property(nonatomic, copy) NSString *errorText;
 @property(nonatomic, copy) NSString *hintText;
 @property(nonatomic, assign) BOOL fieldFocused;
@@ -47,6 +52,19 @@
     _captionLabel.font = AWFont(UIFontTextStyleFootnote, UIFontWeightSemibold);
     _captionLabel.adjustsFontForContentSizeCategory = YES;
     _captionLabel.textColor = AWMutedColor();
+
+    if (secure) {
+        _pasteButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        _pasteButton.translatesAutoresizingMaskIntoConstraints = NO;
+        _pasteButton.titleLabel.font = AWFont(UIFontTextStyleCaption1, UIFontWeightSemibold);
+        [_pasteButton setTitle:@"粘贴" forState:UIControlStateNormal];
+        [_pasteButton setTitleColor:AWAmberColor() forState:UIControlStateNormal];
+        [_pasteButton setTitleColor:AWMutedColor() forState:UIControlStateDisabled];
+        _pasteButton.accessibilityLabel = @"粘贴到输入框";
+        [_pasteButton addTarget:self action:@selector(pasteFromClipboard) forControlEvents:UIControlEventTouchUpInside];
+        [_pasteButton setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [_pasteButton setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+    }
 
     _fieldBox = [UIView new];
     _fieldBox.translatesAutoresizingMaskIntoConstraints = NO;
@@ -102,7 +120,18 @@
     _hintLabel.numberOfLines = 0;
     _hintLabel.hidden = YES;
 
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[ _captionLabel, _fieldBox, _hintLabel ]];
+    UIStackView *captionRow = [[UIStackView alloc] initWithArrangedSubviews:@[ _captionLabel ]];
+    captionRow.axis = UILayoutConstraintAxisHorizontal;
+    captionRow.alignment = UIStackViewAlignmentCenter;
+    captionRow.spacing = 10.0;
+    if (_pasteButton) {
+        UIView *spacer = [UIView new];
+        [spacer setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+        [captionRow addArrangedSubview:spacer];
+        [captionRow addArrangedSubview:_pasteButton];
+    }
+
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[ captionRow, _fieldBox, _hintLabel ]];
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     stack.axis = UILayoutConstraintAxisVertical;
     stack.spacing = 6.0;
@@ -147,6 +176,7 @@
 - (void)setFieldEnabled:(BOOL)enabled {
     _textField.enabled = enabled;
     _revealButton.enabled = enabled;
+    _pasteButton.enabled = enabled;
     self.alpha = enabled ? 1.0 : 0.58;
     if (!enabled) {
         _fieldBox.backgroundColor = [AWSurfaceColor() colorWithAlphaComponent:0.55];
@@ -173,6 +203,17 @@
         _hintLabel.text = hint;
         _hintLabel.hidden = hint.length == 0;
     }
+}
+
+- (void)pasteFromClipboard {
+    NSString *text = UIPasteboard.generalPasteboard.string;
+    if (text.length == 0) {
+        [self setErrorText:@"剪贴板里没有可粘贴的文本"];
+        return;
+    }
+    [self setErrorText:nil];
+    _textField.text = text;
+    [_textField sendActionsForControlEvents:UIControlEventEditingChanged];
 }
 
 - (void)toggleReveal {

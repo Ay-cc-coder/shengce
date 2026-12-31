@@ -69,7 +69,7 @@ static NSString *AWLibraryDate(NSString *value) {
         [self showLoadingState:YES];
         [self loginWithPassword:saved];
     } else {
-        [self showLoginWithError:self.baseURL.length ? nil : @"请先在首页的“资料库地址”中填写声册 WebUI 地址。"];
+        [self showLoginWithError:self.baseURL.length ? nil : @"请先在首页填写服务器地址，资料库会自动复用该地址。"];
     }
 }
 
@@ -149,7 +149,7 @@ static NSString *AWLibraryDate(NSString *value) {
     title.textColor = AWInkColor();
     title.textAlignment = NSTextAlignmentCenter;
     UILabel *base = [UILabel new];
-    base.text = self.baseURL.length ? self.baseURL : @"尚未填写资料库地址";
+    base.text = self.baseURL.length ? self.baseURL : @"尚未获取到服务器地址";
     base.font = AWFont(UIFontTextStyleCaption1, UIFontWeightRegular);
     base.textColor = AWMutedColor();
     base.textAlignment = NSTextAlignmentCenter;
@@ -160,7 +160,7 @@ static NSString *AWLibraryDate(NSString *value) {
                                                       secure:YES
                                                 keyboardType:UIKeyboardTypeDefault];
     self.passwordField.textField.returnKeyType = UIReturnKeyGo;
-    [self.passwordField setHintText:@"只用于读取服务器上的录音、转写和待办，不会用于 WebDAV 上传。"];
+    [self.passwordField setHintText:@"只用于读取服务器上的录音、转写和待办，不会用于 WebDAV 上传；可点「粘贴」从剪贴板填入。"];
     self.loginError = [UILabel new];
     self.loginError.font = AWFont(UIFontTextStyleCaption1, UIFontWeightRegular);
     self.loginError.textColor = AWRustColor();
@@ -234,7 +234,7 @@ static NSString *AWLibraryDate(NSString *value) {
 
 - (void)loginWithPassword:(NSString *)password {
     if (self.baseURL.length == 0) {
-        [self showLoginWithError:@"请先在首页填写资料库地址。"];
+        [self showLoginWithError:@"请先在首页填写服务器地址。"];
         return;
     }
     __weak typeof(self) weakSelf = self;

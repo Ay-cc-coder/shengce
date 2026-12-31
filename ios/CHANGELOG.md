@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.0.20
+
+- 资料库不再单独填写地址：自动复用首页的 WebDAV 服务器地址，并去掉末尾的 `/dav` 路径。
+- 密码输入框增加“粘贴”按钮，同时允许系统粘贴菜单把剪贴板内容填入密码框。
+- 移除旧版“资料库地址（可选）”字段及其本地覆盖配置。
+
+## 1.0.19
+
+- IPA 构建迁移到 XcodeGen + Xcode，继续用 codesign 写入 TrollStore 运行所需的 entitlements。
+- 功能与 1.0.18 相同。
+
 ## 1.0.18
 
 - 按标准 Xcode IPA 结构补充 App 图标资源目录 `AppIcon.xcassets`，编译生成 `Resources/Assets.car`，并在 Info.plist 中使用 `CFBundleIconName=AppIcon`；保留散装 PNG 作为后备。

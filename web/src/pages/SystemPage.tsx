@@ -52,7 +52,7 @@ export function SystemPage() {
     pollMs: 3000,
   });
   const toast = useToast();
-  const [engine, setEngine] = useState<"faster" | "sensevoice">("faster");
+  const [engine, setEngine] = useState<"faster" | "sensevoice" | "qwen3">("faster");
   const [device, setDevice] = useState<"cpu" | "cuda">("cpu");
   const [gpuIndex, setGpuIndex] = useState(0);
   const [model, setModel] = useState("small");
@@ -78,9 +78,14 @@ export function SystemPage() {
     try {
       const next = await api.post<SystemInfo>("/api/system/asr", {
         engine,
-        device: engine === "sensevoice" ? "cpu" : device,
-        device_index: engine === "sensevoice" ? 0 : gpuIndex,
-        model: engine === "sensevoice" ? "sensevoice-small" : model,
+        device: engine === "faster" ? device : "cpu",
+        device_index: engine === "faster" ? gpuIndex : 0,
+        model:
+          engine === "sensevoice"
+            ? "sensevoice-small"
+            : engine === "qwen3"
+              ? "qwen3-asr-0.6b"
+              : model,
       });
       setData(next);
       toast.show("识别设备已更新，下一段录音会使用新设置。", "success");
@@ -131,7 +136,13 @@ export function SystemPage() {
   }
 
   const { asr, resources, queue, gpus, worker, thermal } = data;
-  const isSenseVoice = engine === "sensevoice";
+  const isCpuOnly = engine === "sensevoice" || engine === "qwen3";
+  const engineLabel =
+    asr.engine === "sensevoice"
+      ? "SenseVoice-Small"
+      : asr.engine === "qwen3"
+        ? "Qwen3-ASR-0.6B"
+        : "faster-whisper";
   const currentGpu = gpus.find((gpu) => gpu.index === gpuIndex);
   const gpuAvailable = asr.gpu_supported && gpus.length > 0;
   const cpuPercent = Math.min(100, resources.cpu_percent);
@@ -215,11 +226,14 @@ export function SystemPage() {
               <select
                 value={engine}
                 onChange={(event) => {
-                  const next = event.target.value as "faster" | "sensevoice";
+                  const next = event.target.value as "faster" | "sensevoice" | "qwen3";
                   setEngine(next);
                   if (next === "sensevoice") {
                     setDevice("cpu");
                     setModel("sensevoice-small");
+                  } else if (next === "qwen3") {
+                    setDevice("cpu");
+                    setModel("qwen3-asr-0.6b");
                   } else {
                     setDevice(gpuAvailable ? "cuda" : "cpu");
                     setModel("small");
@@ -228,15 +242,22 @@ export function SystemPage() {
               >
                 <option value="faster">faster-whisper（GPU/CPU）</option>
                 <option value="sensevoice">SenseVoice-Small（中文，CPU）</option>
+                <option value="qwen3">Qwen3-ASR-0.6B（中文高精度，CPU）</option>
               </select>
             </label>
 
-            {isSenseVoice ? (
+            {isCpuOnly ? (
               <div className="notice sensevoice-note">
                 <Cpu size={20} aria-hidden="true" />
                 <div>
-                  <strong>SenseVoice-Small 使用 CPU 转写。</strong>
-                  <p>中文识别更快，几乎不占显存，也不会再触发 GPU 掉卡。更适合当前油冷 NAS。</p>
+                  <strong>
+                    {engine === "qwen3" ? "Qwen3-ASR-0.6B" : "SenseVoice-Small"} 使用 CPU 转写。
+                  </strong>
+                  <p>
+                    {engine === "qwen3"
+                      ? "中文、姓名和数字的识别精度优先方案；首次使用会下载约 1GB 模型，速度比 SenseVoice 慢，适合追求准确率时使用。"
+                      : "中文识别更快，几乎不占显存，也不会再触发 GPU 掉卡。更适合当前油冷 NAS。"}
+                  </p>
                 </div>
               </div>
             ) : (
@@ -277,7 +298,7 @@ export function SystemPage() {
             </div>
             )}
 
-            {!isSenseVoice ? (
+            {!isCpuOnly ? (
             <div className="device-controls">
               {gpuAvailable && gpus.length > 1 ? (
                 <label className="field">
@@ -308,10 +329,14 @@ export function SystemPage() {
               </button>
             </div>
             ) : null}
-            {isSenseVoice ? (
+            {isCpuOnly ? (
               <div className="device-controls">
                 <button type="button" className="btn btn--primary" onClick={() => void applyDevice()} disabled={saving}>
-                  {saving ? "正在应用" : "应用 SenseVoice"}
+                  {saving
+                    ? "正在应用"
+                    : engine === "qwen3"
+                      ? "应用 Qwen3-ASR"
+                      : "应用 SenseVoice"}
                 </button>
               </div>
             ) : null}
@@ -444,7 +469,7 @@ export function SystemPage() {
               <h2>当前配置</h2>
             </div>
             <dl className="file-facts">
-              <div><dt>引擎</dt><dd>{asr.engine === "sensevoice" ? "SenseVoice-Small" : "faster-whisper"}</dd></div>
+              <div><dt>引擎</dt><dd>{engineLabel}</dd></div>
               <div><dt>设备</dt><dd>{asr.device === "cuda" ? currentGpu?.name || "NVIDIA GPU" : "CPU"}</dd></div>
               <div><dt>模型</dt><dd>{asr.model}</dd></div>
               <div><dt>精度</dt><dd>{asr.compute_type}</dd></div>

@@ -206,6 +206,10 @@ def transcribe_audio(path: Path, settings: Settings) -> Transcription:
         from .sensevoice import transcribe_sensevoice
 
         return transcribe_sensevoice(path, settings)
+    if settings.asr_engine == "qwen3":
+        from .qwen3asr import transcribe_qwen3
+
+        return transcribe_qwen3(path, settings)
 
     _ensure_cool_enough(settings)
     model = _load_model(settings)

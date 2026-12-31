@@ -385,6 +385,16 @@ def test_switch_to_sensevoice_engine(client: TestClient) -> None:
     assert payload["model"] == "sensevoice-small"
     assert payload["device"] == "cpu"
 
+    qwen = client.post(
+        "/api/system/asr",
+        json={"engine": "qwen3", "device": "cpu", "device_index": 0, "model": "small"},
+    )
+    assert qwen.status_code == 200
+    qwen_payload = qwen.json()["asr"]
+    assert qwen_payload["engine"] == "qwen3"
+    assert qwen_payload["model"] == "qwen3-asr-0.6b"
+    assert qwen_payload["device"] == "cpu"
+
     back = client.post(
         "/api/system/asr",
         json={"engine": "faster", "device": "cpu", "device_index": 0, "model": "small"},

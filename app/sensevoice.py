@@ -25,7 +25,7 @@ _model_lock = threading.Lock()
 def _download(url: str, target: Path) -> None:
     target.parent.mkdir(parents=True, exist_ok=True)
     temp = target.with_suffix(target.suffix + ".part")
-    logger.info("downloading SenseVoice model: %s", url)
+    logger.info("downloading ASR model: %s", url)
     with httpx.Client(timeout=None, follow_redirects=True) as client:
         with client.stream("GET", url) as response:
             response.raise_for_status()

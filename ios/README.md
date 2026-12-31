@@ -17,9 +17,9 @@ Release 页面：<https://github.com/Ay-cc-coder/shengce/releases>
 
 ### 安装包
 
-[com.liseng.audiowatch.standalone_1.0.18.ipa](packages/com.liseng.audiowatch.standalone_1.0.18.ipa)
+[com.liseng.audiowatch.standalone_1.0.20.ipa](packages/com.liseng.audiowatch.standalone_1.0.20.ipa)
 
-SHA-256：`408090cfafa006ef6e6b09ff43be2c9ec1b96aca8e00d131034822365da3f40d`
+SHA-256：`SHA256_TO_FILL`
 
 需要 **iOS 15+** 和 **TrollStore**。
 
@@ -90,7 +90,9 @@ App 会保留你填写的服务器、账号、文件夹和密码；测试遗留�
 - 待办列表：未完成/已完成，左滑可切换完成状态。
 - 首次输入**声册管理员密码**，保存在本机；之后打开自动登录。
 
-“资料库地址”填声册 WebUI/API 的根地址，例如 `http://NAS-IP:3000/`。不要填 WebDAV 的 `/dav/` 地址；如果只看到 `is a collection`，说明填的是 WebDAV 根，不是声册首页。
+资料库地址不再单独填写，直接从首页的 WebDAV 服务器地址复用：去掉末尾的 `/dav` 或 `/dav/`，例如 `https://record.example.com/dav/` 会自动打开 `https://record.example.com/`。
+
+登录密码框可点标题右侧的“粘贴”按钮从剪贴板填入，也支持系统长按粘贴菜单。
 
 ## 文件规则
 
@@ -117,10 +119,10 @@ iOS 端位于声册仓库的 `ios/` 目录：
 
 ```bash
 git add ios/
-git commit -m "release: 录音监控 1.0.18 (IPA)"
+git commit -m "release: 录音监控 1.0.20 (IPA)"
 git push origin main
-git tag ios-v1.0.18
-git push origin ios-v1.0.18
+git tag ios-v1.0.20
+git push origin ios-v1.0.20
 ```
 
 推送 `ios-v*` 标签后，根目录的 [`.github/workflows/ios-release.yml`](../.github/workflows/ios-release.yml) 会自动创建 Release 并附上 `ios/packages/*.ipa`。更完整的说明见 [docs/PUBLISH.md](docs/PUBLISH.md)。

@@ -38,11 +38,13 @@ def default_runtime(settings: Settings) -> dict[str, Any]:
 def _validated(settings: Settings, data: dict[str, Any]) -> dict[str, Any]:
     runtime = default_runtime(settings)
     runtime.update({key: data[key] for key in runtime if key in data})
-    if runtime.get("engine") not in {"faster", "sensevoice", "fake", "off"}:
+    if runtime.get("engine") not in {"faster", "sensevoice", "qwen3", "fake", "off"}:
         runtime["engine"] = "faster"
-    if runtime["engine"] == "sensevoice":
+    if runtime["engine"] in {"sensevoice", "qwen3"}:
         runtime["device"] = "cpu"
-        runtime["model"] = "sensevoice-small"
+        runtime["model"] = (
+            "sensevoice-small" if runtime["engine"] == "sensevoice" else "qwen3-asr-0.6b"
+        )
         runtime["compute_type"] = "int8"
         runtime["device_index"] = 0
         return runtime

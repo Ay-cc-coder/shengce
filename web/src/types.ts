@@ -205,7 +205,7 @@ export interface SystemGpu {
 
 export interface SystemInfo {
   asr: {
-    engine: "faster" | "sensevoice";
+    engine: "faster" | "sensevoice" | "qwen3";
     device: "cpu" | "cuda";
     device_index: number;
     model: string;

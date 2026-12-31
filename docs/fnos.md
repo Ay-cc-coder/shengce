@@ -158,7 +158,7 @@ data/
   docker compose -f docker-compose.yml -f docker-compose.gpu.yml up -d
   ```
 - 然后打开 `http://NAS的IP:3000/system`，可以看到 GPU、显存、利用率，并选择 CPU/GPU 和模型。
-- Intel / AMD 核显（UHD 730 等）暂不被 faster-whisper 使用，只能使用 NVIDIA。
+- GPU 加速只用于 faster-whisper，且只支持 NVIDIA；SenseVoice / Qwen3-ASR 固定使用 CPU。Intel / AMD 核显（UHD 730 等）暂不被 faster-whisper 使用。
 - CPU compose 已加 `cpus: "2.0"`、`mem_limit: "3g"`、`pids_limit: 256`，并限制 Whisper 线程数为 2。GPU compose 会放宽到 4 核 / 4 GB。
 - 如果 NAS 内存较小，把 `WHISPER_MODEL` 改成 `base`，把 `mem_limit` 降到 `2g`，把 `WHISPER_CPU_THREADS` / `OMP_NUM_THREADS` 改成 `1`。
 - 如果 NAS 已经卡死过，先把 `START_WORKER` 设为 `"0"` 暂停队列，检查 OOM，再逐步恢复。

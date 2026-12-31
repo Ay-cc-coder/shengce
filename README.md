@@ -18,7 +18,7 @@
 
 - **接收**：内置 WebDAV，手机上的「录音监控」客户端直接把文件传进来；同名覆盖，探针文件不进入资料库。
 - **分类**：媒体类型只由扩展名决定（文件名里的“微信视频来电”仍然是音频）；音频再按录音场景分为电话通话、微信语音、微信视频、微信群聊、语音备忘、普通音频。文档按内容给出分类标签。
-- **转写**：使用 faster-whisper 在本机转写中文，生成带时间码的对话。
+- **转写**：使用 faster-whisper / SenseVoice / Qwen3-ASR 在本机转写中文，生成带时间码的对话。
 - **对话**：按微信聊天框的方式左右展示；点击时间码跳转到对应音频；自动分段后可手动改名或交换双方。
 - **摘要**：生成 2–3 句摘要、要点和主题；可选接入 OpenAI 兼容模型，不配置则完全在本机按规则整理。
 - **待办**：不再自动把每段录音变成待办；在对话里点“+ 待办”，选择原话、填写截止日期，才会进入待办列表。
@@ -52,7 +52,7 @@ iPhone「录音监控」
                 │
                 ├─ data/library/        原始文件，保持目录与文件名
                 ├─ data/shengce.db      SQLite：文件、对话、摘要、待办、联系人
-                ├─ data/models/         faster-whisper 模型
+                ├─ data/models/         本地 ASR 模型（faster-whisper / SenseVoice / Qwen3-ASR）
                 │
                 ├─ 处理线程：分类 → 读音频 → 转写 → 对话分段 → 摘要/待办
                 └─ 扫描线程：每 5 分钟补收直接放进 library 的文件
@@ -223,12 +223,13 @@ LLM_MODEL=deepseek-chat
 
 有 NVIDIA 显卡时，使用下面的 `:cuda` 镜像；在 WebUI「运行状态」页可以直接选择 GPU 和模型。
 
-## SenseVoice-Small 中文引擎
+## 中文语音识别引擎
 
-系统页现在可以切换两套识别引擎：
+系统页现在可以切换三套识别引擎：
 
 - **faster-whisper**：CPU / GPU，原有模型；
 - **SenseVoice-Small**：中文优先，CPU 转写，几乎不占显存。
+- **Qwen3-ASR-0.6B**：中文高精度，CPU 转写；首次使用会下载约 1GB 模型，速度比 SenseVoice 慢，适合更看重准确率时使用。
 
 切换方法：
 
@@ -244,6 +245,22 @@ data/models/sensevoice/
 
 之后复用。它使用 CPU 转写，不再占 GPU，适合油冷/无风扇的 NAS。
 在中文电话录音上通常比 Whisper-small 更准，速度也更快。
+
+### Qwen3-ASR-0.6B 中文高精度
+
+如果 SenseVoice 在联系人姓名、银行/商家名称或数字上偶尔识别不准，可以在系统页切换到 Qwen3-ASR-0.6B：
+
+```text
+运行状态 → 识别引擎 → Qwen3-ASR-0.6B（中文高精度，CPU）→ 应用 Qwen3-ASR
+```
+
+首次使用会下载约 1GB 的 int8 模型到：
+
+```text
+data/models/qwen3-asr-0.6b/
+```
+
+它使用 CPU 转写，速度慢于 SenseVoice，但中文专名和数字通常更稳。模型已接入现有 `sherpa-onnx`，不需要额外安装 PyTorch，也不需要改 Dockerfile。切换引擎不会重新转写已有文件；需要时在录音详情页重新整理。
 
 ## AI 分类与文件名词表
 

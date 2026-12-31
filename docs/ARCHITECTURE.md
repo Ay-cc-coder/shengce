@@ -22,7 +22,7 @@ PUT /dav/<path>
             └─ PipelineWorker 领取
                  ├─ sha256 + 大小
                  ├─ 音频：PyAV 读取时长与 96 格波形
-                 │    └─ faster-whisper 转写（首次下载模型）
+                 │    └─ faster-whisper / SenseVoice / Qwen3-ASR 转写（首次下载模型）
                  │         └─ 按停顿切分对话 → 启发式左右说话人
                  │              └─ 本地规则或 LLM 摘要 → 待办
                  └─ 文档：pypdf / python-docx / 文本读取 → 分类标签
