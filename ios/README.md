@@ -146,7 +146,7 @@ make package FINALPACKAGE=1
 - App 图标已使用标准 asset catalog：源目录是 [`AppIcon.xcassets`](AppIcon.xcassets)，编译产物是 `Resources/Assets.car`。修改图标后，在 macOS 上运行 `tools/compile_assets.sh` 重新生成 `Assets.car`；普通构建会直接使用已提交的 `Assets.car`。
 - 刻意使用 `-j1`：Theos 的递归 make 在并行模式下可能死锁。
 - 架构为 `arm64`；`PACKAGE_FORMAT := ipa` 写在 Makefile 中，`make package` 产物是 `ios/packages/com.liseng.audiowatch_<version>.ipa`。
-- 需要用 `entitlements.plist` 对 App 做伪签名（Theos 已配置 `AudioWatch_CODESIGN_FLAGS`），安装前不要用普通证书重签。
+- 本地 Theos 构建会按 `entitlements.plist` 做伪签名（`AudioWatch_CODESIGN_FLAGS`），安装前不要用普通证书重签；GitHub Actions 交付的 `-unsigned.ipa` 不含签名，需要时请按自己的流程处理。
 - 设计说明见 [DESIGN.md](DESIGN.md)，产品说明见 [PRODUCT.md](PRODUCT.md)，技术细节见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 - 图标源文件在 `artwork/音频.svg`；重新生成 PNG 需要 Node.js 与 `sharp`：
 
