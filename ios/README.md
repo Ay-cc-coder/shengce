@@ -19,15 +19,23 @@ Release 页面：<https://github.com/Ay-cc-coder/shengce/releases>
 
 ### 安装包
 
-[com.liseng.audiowatch.standalone_1.0.22-unsigned.ipa](packages/com.liseng.audiowatch.standalone_1.0.22-unsigned.ipa)
+推荐安装带 TrollStore entitlements 的签名包（需要读取系统录音目录）：
 
-SHA-256：`f083222530caeb574e0618f34e8c8e58a5e77df31a6e02d6faccdd16721fccd6`
+[com.liseng.audiowatch.standalone_1.0.23.ipa](packages/com.liseng.audiowatch.standalone_1.0.23.ipa)
+
+SHA-256：`affcb5e40e11bed370dad64b3b3ea41eb82bb88bfa63e772e3392cc148dc0d18`
 
 需要 **iOS 15+** 和 **TrollStore**。
 
-本版本按需求只提供**未签名 IPA**（文件名带 `-unsigned`），没有 codesign 签名步骤；请按自己的安装或签名流程处理。
+在 TrollStore 里打开或分享这个 `.ipa` 安装。App 需要读取 `/var/mobile` 下的通话录音、语音备忘录等目录，因此必须保留 [`entitlements.plist`](entitlements.plist) 中的 `no-sandbox` 等权限；普通个人证书或 AltStore / SideStore 重签不会保留这些权限，文件夹会无法访问。
 
-在 TrollStore 里打开或分享这个 `.ipa` 安装。App 需要读取 `/var/mobile` 下的通话录音、语音备忘录等目录，签名时需保留 [`entitlements.plist`](entitlements.plist) 中的 `no-sandbox` 等权限；普通个人证书或 AltStore / SideStore 重签不会保留这些权限，文件夹会无法访问。
+如果只安装未签名包，iOS 会以沙盒方式运行，打开 `/var/mobile` 文件夹时会提示“没有查看权限”。需要使用未签名包自行签名时，请同时保留上述 entitlements：
+
+[com.liseng.audiowatch.standalone_1.0.23-unsigned.ipa](packages/com.liseng.audiowatch.standalone_1.0.23-unsigned.ipa)
+
+SHA-256：`47210c1adc35e71d23c59b3689ddc34cab2deaaf8764c43f7f7760dd275d69a6`
+
+> 1.0.22 及更早的未签名包无法读取 `/var/mobile`。如果已经安装了 1.0.22，请改用上面的 1.0.23 签名包。
 
 从 1.0.17 起 IPA 的 Bundle ID 是 `com.liseng.audiowatch.standalone`，用于避开旧 deb 及早期 IPA 在 LaunchServices 中遗留的 `com.liseng.audiowatch` 注册记录。App 内的共享配置目录仍然是 `/var/mobile/Library/Preferences/com.liseng.audiowatch/`，已有的 WebDAV 地址、文件夹、密码和上传队列会继续使用；App 本机保存的资料库管理员密码可能需要重新输入一次。1.0.22 恢复了独立的声册资料库地址，升级后如果「录音」或「待办」提示未填写地址，请在设置里补上。
 
@@ -126,10 +134,10 @@ iOS 端位于声册仓库的 `ios/` 目录：
 
 ```bash
 git add ios/
-git commit -m "release: 录音监控 1.0.22 (IPA)"
+git commit -m "release: 录音监控 1.0.23 (IPA)"
 git push origin main
-git tag ios-v1.0.22
-git push origin ios-v1.0.22
+git tag ios-v1.0.23
+git push origin ios-v1.0.23
 ```
 
 推送 `ios-v*` 标签后，根目录的 [`.github/workflows/ios-release.yml`](../.github/workflows/ios-release.yml) 会自动创建 Release 并附上 `ios/packages/*.ipa`。更完整的说明见 [docs/PUBLISH.md](docs/PUBLISH.md)。
@@ -147,7 +155,7 @@ make package FINALPACKAGE=1
 - App 图标已使用标准 asset catalog：源目录是 [`AppIcon.xcassets`](AppIcon.xcassets)，编译产物是 `Resources/Assets.car`。修改图标后，在 macOS 上运行 `tools/compile_assets.sh` 重新生成 `Assets.car`；普通构建会直接使用已提交的 `Assets.car`。
 - 刻意使用 `-j1`：Theos 的递归 make 在并行模式下可能死锁。
 - 架构为 `arm64`；`PACKAGE_FORMAT := ipa` 写在 Makefile 中，`make package` 产物是 `ios/packages/com.liseng.audiowatch_<version>.ipa`。
-- 本地 Theos 构建会按 `entitlements.plist` 做伪签名（`AudioWatch_CODESIGN_FLAGS`），安装前不要用普通证书重签；GitHub Actions 交付的 `-unsigned.ipa` 不含签名，需要时请按自己的流程处理。
+- 本地 Theos 构建会按 `entitlements.plist` 做伪签名（`AudioWatch_CODESIGN_FLAGS`），安装前不要用普通证书重签；GitHub Actions 同时生成带 entitlements 的签名包和 `-unsigned.ipa`，未签名包在安装前需要自行签名并保留这些权限。
 - 设计说明见 [DESIGN.md](DESIGN.md)，产品说明见 [PRODUCT.md](PRODUCT.md)，技术细节见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 - 图标源文件在 `artwork/音频.svg`；重新生成 PNG 需要 Node.js 与 `sharp`：
 
@@ -177,6 +185,7 @@ MIT，见 [LICENSE](LICENSE)。如果你希望使用 GPL 或其他许可证，�
 | TrollStore 安装报 181 / Failed to add app to icon cache | 先确认旧版「录音监控」deb 已完全卸载并重启 SpringBoard；使用 1.0.16 或更新版本。若仍失败，请提供 lsd 系统日志 |
 | 后台运行一段时间后停止 | 确认没有从多任务界面强制结束 App；iOS 可能回收后台进程，重新打开后自动恢复 |
 | 资料库连接失败但 WebDAV 可用 | 在系统设置中允许本 App 使用本地网络；确认「设置 → 声册资料库」里填写的是声册首页地址而不是 `/dav/` 路径，并且和 WebDAV 地址分开填写 |
+| 选择文件夹提示没有查看“Media”的权限 | 当前安装的是未签名 IPA：iOS 沙盒无法读取 `/var/mobile`。改用带 entitlements 的签名包，自行签名时保留 [`entitlements.plist`](entitlements.plist) |
 | 测试提示“HTTPS 证书验证失败” | 使用受信任证书；不支持自签名证书绕过 |
 | 测试提示“账号没有写入权限” | 检查 WebDAV 目录权限、反向代理规则 |
 | 一直等待网络 | 检查 iOS 网络、WebDAV 主机与反向代理；查看系统日志中的 AudioWatch |

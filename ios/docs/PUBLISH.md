@@ -80,10 +80,10 @@ unzip -l ios/packages/*.ipa
 rm -rf /tmp/shengce-ipa && mkdir -p /tmp/shengce-ipa
 unzip -q ios/packages/*.ipa -d /tmp/shengce-ipa
 file /tmp/shengce-ipa/Payload/AudioWatch.app/AudioWatch
-# 仅当检查的是带签名的本地构建时，再查看 entitlements：
+# 签名包才有 entitlements；未签名包没有这一步输出：
 # ldid -e /tmp/shengce-ipa/Payload/AudioWatch.app/AudioWatch
 ```
 
-确认 `AudioWatch.app/Info.plist` 含有 `UIBackgroundModes = audio`、`MinimumOSVersion = 15.0`、`CFBundleSupportedPlatforms = iPhoneOS`；确认 executable 是 `arm64`。CI 现在只产出未签名 IPA；如果使用带签名的本地构建或自行签名，需确认 entitlements 中保留 `platform-application`、`no-sandbox`、网络客户端/服务端权限。
+确认 `AudioWatch.app/Info.plist` 含有 `UIBackgroundModes = audio`、`MinimumOSVersion = 15.0`、`CFBundleSupportedPlatforms = iPhoneOS`；确认 executable 是 `arm64`。CI 同时产出带 entitlements 的签名包和未签名包；签名包应确认 entitlements 中保留 `platform-application`、`no-sandbox`、网络客户端/服务端权限。未签名包不含这些权限，无法读取 `/var/mobile`，需要在安装前自行签名并保留同样的 entitlements。
 
 截图中的 `trycloudflare.com` / `awtest` 是测试环境，不是真实账号；如果不想公开测试截图，可以删除 `ios/docs/screenshots/` 下的对应文件或替换成自己的截图。
