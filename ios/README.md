@@ -19,13 +19,15 @@ Release 页面：<https://github.com/Ay-cc-coder/shengce/releases>
 
 ### 安装包
 
-[com.liseng.audiowatch.standalone_1.0.20.ipa](packages/com.liseng.audiowatch.standalone_1.0.20.ipa)
+[com.liseng.audiowatch.standalone_1.0.21-unsigned.ipa](packages/com.liseng.audiowatch.standalone_1.0.21-unsigned.ipa)
 
-SHA-256：`51926753abafaa0195f0e537314510b8b2c55cd471ad6473f37720a47e7393ed`
+SHA-256：`aa2cb366a7486b4243a002ae7dccb0361c51cac2740be0a8dc4cca57bbab3993`
 
 需要 **iOS 15+** 和 **TrollStore**。
 
-在 TrollStore 里打开或分享这个 `.ipa` 安装。App 需要读取 `/var/mobile` 下的通话录音、语音备忘录等目录，因此保留了 `no-sandbox` 等权限；普通个人证书或 AltStore / SideStore 重签不会保留这些权限，文件夹会无法访问。
+本版本按需求只提供**未签名 IPA**（文件名带 `-unsigned`），没有 codesign 签名步骤；请按自己的安装或签名流程处理。
+
+在 TrollStore 里打开或分享这个 `.ipa` 安装。App 需要读取 `/var/mobile` 下的通话录音、语音备忘录等目录，签名时需保留 [`entitlements.plist`](entitlements.plist) 中的 `no-sandbox` 等权限；普通个人证书或 AltStore / SideStore 重签不会保留这些权限，文件夹会无法访问。
 
 从 1.0.17 起 IPA 的 Bundle ID 是 `com.liseng.audiowatch.standalone`，用于避开旧 deb 及早期 IPA 在 LaunchServices 中遗留的 `com.liseng.audiowatch` 注册记录。App 内的共享配置目录仍然是 `/var/mobile/Library/Preferences/com.liseng.audiowatch/`，已有的 WebDAV 地址、文件夹、密码和上传队列会继续使用；App 本机保存的资料库管理员密码可能需要重新输入一次。
 
