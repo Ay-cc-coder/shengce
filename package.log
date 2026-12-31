@@ -1,0 +1,35 @@
+Signing with ad-hoc identity and iOS entitlements...
+Executable=/Users/runner/work/shengce/shengce/ios/build/Build/Products/Release-iphoneos/AudioWatch.app/AudioWatch
+warning: Specifying ':' in the path is deprecated and will not work in a future release
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "https://www.apple.com/DTDs/PropertyList-1.0.dtd"><plist version="1.0"><dict><key>application-identifier</key><string>TROLLTROLL.*</string><key>com.apple.developer.team-identifier</key><string>TROLLTROLL</string><key>com.apple.private.security.no-sandbox</key><true/><key>com.apple.private.skip-library-validation</key><true/><key>com.apple.security.exception.files.absolute-path.read-write</key><array><string>/</string></array><key>com.apple.security.network.client</key><true/><key>com.apple.security.network.server</key><true/><key>get-task-allow</key><true/><key>keychain-access-groups</key><array><string>TROLLTROLL.*</string><string>com.apple.token</string></array><key>platform-application</key><true/></dict></plist>
+total 1920
+-rw-r--r--  1 runner  staff  484860 Dec 31 03:22 com.liseng.audiowatch.standalone_1.0.26-unsigned.ipa
+-rw-r--r--  1 runner  staff  494261 Dec 31 03:22 com.liseng.audiowatch.standalone_1.0.26.ipa
+Archive:  /Users/runner/work/shengce/shengce/ios/packages/com.liseng.audiowatch.standalone_1.0.26.ipa
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  12-31-2026 03:22   Payload/
+        0  12-31-2026 03:22   Payload/AudioWatch.app/
+        0  12-31-2026 03:22   Payload/AudioWatch.app/_CodeSignature/
+     2541  12-31-2026 03:22   Payload/AudioWatch.app/_CodeSignature/CodeResources
+     9407  12-31-2026 03:22   Payload/AudioWatch.app/AppIcon60x60@2x.png
+   848384  12-31-2026 03:22   Payload/AudioWatch.app/AudioWatch
+   261279  12-31-2026 03:22   Payload/AudioWatch.app/Assets.car
+    12121  12-31-2026 03:22   Payload/AudioWatch.app/AppIcon76x76@2x~ipad.png
+     1998  12-31-2026 03:22   Payload/AudioWatch.app/Info.plist
+        8  12-31-2026 03:22   Payload/AudioWatch.app/PkgInfo
+---------                     -------
+  1135738                     10 files
+Archive:  /Users/runner/work/shengce/shengce/ios/packages/com.liseng.audiowatch.standalone_1.0.26-unsigned.ipa
+  Length      Date    Time    Name
+---------  ---------- -----   ----
+        0  12-31-2026 03:22   Payload/
+        0  12-31-2026 03:22   Payload/AudioWatch.app/
+     9407  12-31-2026 03:22   Payload/AudioWatch.app/AppIcon60x60@2x.png
+   822192  12-31-2026 03:22   Payload/AudioWatch.app/AudioWatch
+   261279  12-31-2026 03:22   Payload/AudioWatch.app/Assets.car
+    12121  12-31-2026 03:22   Payload/AudioWatch.app/AppIcon76x76@2x~ipad.png
+     1998  12-31-2026 03:22   Payload/AudioWatch.app/Info.plist
+        8  12-31-2026 03:22   Payload/AudioWatch.app/PkgInfo
+---------                     -------
+  1107005                     8 files
