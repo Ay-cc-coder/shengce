@@ -13,8 +13,8 @@
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
     self = [super initWithStyle:style reuseIdentifier:reuseIdentifier];
     if (self) {
-        self.backgroundColor = AWPaperColor();
-        self.contentView.backgroundColor = AWPaperColor();
+        self.backgroundColor = AWSurfaceColor();
+        self.contentView.backgroundColor = AWSurfaceColor();
         self.selectionStyle = UITableViewCellSelectionStyleNone;
         _rowView = [AWActivityRowView new];
         _rowView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -58,11 +58,11 @@
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"全部记录";
+    self.title = @"动态";
     self.view.backgroundColor = AWPaperColor();
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
 
-    _tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    _tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
     _tableView.translatesAutoresizingMaskIntoConstraints = NO;
     _tableView.backgroundColor = AWPaperColor();
     _tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
@@ -113,15 +113,9 @@
 
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    UINavigationBarAppearance *appearance = [UINavigationBarAppearance new];
-    [appearance configureWithOpaqueBackground];
-    appearance.backgroundColor = AWPaperColor();
-    appearance.shadowColor = AWRuleColor();
-    appearance.titleTextAttributes = @{ NSForegroundColorAttributeName : AWInkColor(),
-                                        NSFontAttributeName : AWFont(UIFontTextStyleHeadline, UIFontWeightSemibold) };
-    self.navigationController.navigationBar.standardAppearance = appearance;
-    self.navigationController.navigationBar.scrollEdgeAppearance = appearance;
-    self.navigationController.navigationBar.tintColor = AWAmberColor();
+    AWApplyNavigationBarAppearance(self.navigationController.navigationBar);
+    self.navigationController.navigationBar.prefersLargeTitles = YES;
+    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeAlways;
     [self reloadFromDisk];
     [self.refreshTimer invalidate];
     __weak typeof(self) weakSelf = self;

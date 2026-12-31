@@ -1795,6 +1795,35 @@ static void AWReachabilityCallback(SCNetworkReachabilityRef target, SCNetworkRea
         }];
         return;
     }
+    if ([method isEqualToString:@"POST"] && [path hasPrefix:@"/v1/library/recordings/"] && [path hasSuffix:@"/actions"]) {
+        NSString *suffix = [path substringFromIndex:@"/v1/library/recordings/".length];
+        NSString *fileID = [suffix substringToIndex:suffix.length - @"/actions".length];
+        fileID = fileID.stringByRemovingPercentEncoding ?: fileID;
+        NSString *text = [body[@"text"] isKindOfClass:NSString.class]
+            ? [body[@"text"] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]
+            : @"";
+        if (fileID.length == 0) {
+            [self sendAPIResponse:fd status:400 object:@{ @"ok": @NO, @"error": @"缺少录音标识" }];
+            return;
+        }
+        if (text.length == 0) {
+            [self sendAPIResponse:fd status:400 object:@{ @"ok": @NO, @"error": @"请填写待办内容" }];
+            return;
+        }
+        NSMutableDictionary *payload = [@{ @"text": text } mutableCopy];
+        if ([body[@"due_date"] isKindOfClass:NSString.class] && [body[@"due_date"] length]) {
+            payload[@"due_date"] = body[@"due_date"];
+        }
+        NSString *relative = [NSString stringWithFormat:@"api/recordings/%@/actions", AWPercentEncodedPathComponent(fileID)];
+        [self libraryJSONAtPath:relative method:@"POST" body:payload completion:^(NSDictionary *data, NSInteger status, NSString *message) {
+            if (!data) {
+                [self sendAPIResponse:fd status:(status == 401 ? 401 : 502) object:@{ @"ok": @NO, @"error": message ?: @"无法添加待办" }];
+                return;
+            }
+            [self sendAPIResponse:fd status:200 object:@{ @"ok": @YES, @"data": data }];
+        }];
+        return;
+    }
     if ([method isEqualToString:@"POST"] && [path hasPrefix:@"/v1/library/actions/"]) {
         NSString *actionID = [path substringFromIndex:@"/v1/library/actions/".length];
         actionID = actionID.stringByRemovingPercentEncoding ?: actionID;

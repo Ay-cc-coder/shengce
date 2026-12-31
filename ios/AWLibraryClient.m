@@ -156,6 +156,13 @@ static void AWLibraryComplete(dispatch_block_t block) {
     }];
 }
 
+- (void)createActionForRecording:(NSString *)fileID text:(NSString *)text completion:(void (^)(BOOL, NSError *))completion {
+    NSString *path = [NSString stringWithFormat:@"/v1/library/recordings/%@/actions", AWPercentEncodedPathComponent(fileID ?: @"")];
+    [self requestJSON:path method:@"POST" body:@{ @"text": text ?: @"" } timeout:20.0 completion:^(NSDictionary *json, NSError *error) {
+        if (completion) completion(error == nil, error);
+    }];
+}
+
 - (void)updateAction:(NSString *)actionID done:(BOOL)done completion:(void (^)(BOOL, NSError *))completion {
     NSString *path = [@"/v1/library/actions/" stringByAppendingString:AWPercentEncodedPathComponent(actionID ?: @"")];
     [self requestJSON:path method:@"POST" body:@{ @"done": @(done) } timeout:20.0 completion:^(NSDictionary *json, NSError *error) {

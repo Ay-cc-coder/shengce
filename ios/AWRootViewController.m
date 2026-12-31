@@ -20,6 +20,7 @@
 @property(nonatomic, strong) AWChecklistView *checklist;
 @property(nonatomic, strong) AWDynamicButton *testButton;
 @property(nonatomic, strong) AWDynamicButton *startButton;
+@property(nonatomic, strong) AWDynamicButton *stopButton;
 @property(nonatomic, strong) UIButton *serverButton;
 @property(nonatomic, strong) UISwitch *deleteSwitch;
 @property(nonatomic, strong) UILabel *deleteHintLabel;
@@ -76,7 +77,7 @@
     [super viewDidLoad];
     self.view.backgroundColor = AWPaperColor();
     self.daemonClient = [AWDaemonClient new];
-    self.title = @"录音监控";
+    self.title = @"设置";
     [self buildLayout];
     [self loadConfiguration];
     [self reloadStatus];
@@ -169,35 +170,12 @@
         [self.stack setCustomSpacing:18 afterView:self.legacyBanner];
     }
 
-    self.monitor = [[AWMonitorView alloc] initWithFrame:CGRectZero];
-    [self.monitor.heightAnchor constraintGreaterThanOrEqualToConstant:204].active = YES;
-    [self.monitor.scanButton addTarget:self action:@selector(requestScan) forControlEvents:UIControlEventTouchUpInside];
-    [self.monitor.stopButton addTarget:self action:@selector(stopMonitoring) forControlEvents:UIControlEventTouchUpInside];
-    [self.stack addArrangedSubview:self.monitor];
-    [self.stack setCustomSpacing:12 afterView:self.monitor];
-
-    self.serverButton = [UIButton buttonWithType:UIButtonTypeSystem];
-    [self.serverButton setTitle:@"服务器资料库  ·  试听 / 转写 / 待办" forState:UIControlStateNormal];
-    [self.serverButton setImage:AWIcon(@"waveform", 20, UIFontWeightSemibold) forState:UIControlStateNormal];
-    self.serverButton.tintColor = AWAmberColor();
-    self.serverButton.titleLabel.font = AWFont(UIFontTextStyleSubheadline, UIFontWeightSemibold);
-    [self.serverButton setTitleColor:AWInkColor() forState:UIControlStateNormal];
-    self.serverButton.contentHorizontalAlignment = UIControlContentHorizontalAlignmentLeft;
-    self.serverButton.contentEdgeInsets = UIEdgeInsetsMake(0, 16, 0, 16);
-    self.serverButton.imageEdgeInsets = UIEdgeInsetsMake(0, 0, 0, 10);
-    self.serverButton.backgroundColor = [AWAmberColor() colorWithAlphaComponent:0.06];
-    self.serverButton.layer.cornerRadius = 14.0;
-    self.serverButton.layer.cornerCurve = kCACornerCurveContinuous;
-    self.serverButton.layer.borderWidth = 1.0;
-    self.serverButton.layer.borderColor = [AWAmberColor() colorWithAlphaComponent:0.28].CGColor;
-    [self.serverButton.heightAnchor constraintEqualToConstant:50].active = YES;
-    self.serverButton.hidden = YES;
-    [self.serverButton addTarget:self action:@selector(openServerLibrary) forControlEvents:UIControlEventTouchUpInside];
-    [self.stack addArrangedSubview:self.serverButton];
-    [self.stack setCustomSpacing:26 afterView:self.serverButton];
-
-    [self.stack addArrangedSubview:[self sectionHeader:@"连接 WebDAV" actionTitle:nil action:nil]];
-    [self.stack setCustomSpacing:10 afterView:self.stack.arrangedSubviews.lastObject];
+    AWCardView *connectionCard = [AWCardView new];
+    UIStackView *connectionStack = connectionCard.stack;
+    [connectionStack addArrangedSubview:[self sectionHeader:@"连接 WebDAV" actionTitle:nil action:nil]];
+    [connectionStack setCustomSpacing:12 afterView:connectionStack.arrangedSubviews.lastObject];
+    [self.stack addArrangedSubview:connectionCard];
+    [self.stack setCustomSpacing:18 afterView:connectionCard];
 
     self.serverField = [[AWFieldView alloc] initWithTitle:@"服务器地址"
                                               placeholder:@"https://dav.example.com/recordings/"
@@ -222,8 +200,8 @@
     UIStackView *fields = [[UIStackView alloc] initWithArrangedSubviews:@[ self.serverField, self.accountField, self.passwordField ]];
     fields.axis = UILayoutConstraintAxisVertical;
     fields.spacing = 15.0;
-    [self.stack addArrangedSubview:fields];
-    [self.stack setCustomSpacing:16 afterView:fields];
+    [connectionStack addArrangedSubview:fields];
+    [connectionStack setCustomSpacing:16 afterView:fields];
 
     self.testButton = [AWDynamicButton buttonWithType:UIButtonTypeSystem];
     [self.testButton setTitle:@"测试连接" forState:UIControlStateNormal];
@@ -236,13 +214,13 @@
     self.testButton.layer.borderColor = [AWAmberColor() colorWithAlphaComponent:0.62].CGColor;
     [self.testButton.heightAnchor constraintEqualToConstant:50].active = YES;
     [self.testButton addTarget:self action:@selector(testConnection) forControlEvents:UIControlEventTouchUpInside];
-    [self.stack addArrangedSubview:self.testButton];
-    [self.stack setCustomSpacing:12 afterView:self.testButton];
+    [connectionStack addArrangedSubview:self.testButton];
+    [connectionStack setCustomSpacing:12 afterView:self.testButton];
 
     self.checklist = [[AWChecklistView alloc] initWithFrame:CGRectZero];
     self.checklist.hidden = YES;
-    [self.stack addArrangedSubview:self.checklist];
-    [self.stack setCustomSpacing:12 afterView:self.checklist];
+    [connectionStack addArrangedSubview:self.checklist];
+    [connectionStack setCustomSpacing:12 afterView:self.checklist];
 
     self.footnoteLabel = [UILabel new];
     self.footnoteLabel.font = AWFont(UIFontTextStyleCaption1, UIFontWeightRegular);
@@ -250,23 +228,26 @@
     self.footnoteLabel.textColor = AWMutedColor();
     self.footnoteLabel.numberOfLines = 0;
     self.footnoteLabel.text = @"只接受 HTTPS。账号和密码只保存在本机，不会写入日志。";
-    [self.stack addArrangedSubview:self.footnoteLabel];
-    [self.stack setCustomSpacing:28 afterView:self.footnoteLabel];
+    [connectionStack addArrangedSubview:self.footnoteLabel];
 
-    [self.stack addArrangedSubview:[self sectionHeader:@"监控文件夹" actionTitle:nil action:nil]];
-    [self.stack setCustomSpacing:10 afterView:self.stack.arrangedSubviews.lastObject];
+    AWCardView *folderCard = [AWCardView new];
+    UIStackView *folderStack = folderCard.stack;
+    [folderStack addArrangedSubview:[self sectionHeader:@"监控文件夹" actionTitle:nil action:nil]];
+    [folderStack setCustomSpacing:12 afterView:folderStack.arrangedSubviews.lastObject];
+    [self.stack addArrangedSubview:folderCard];
+    [self.stack setCustomSpacing:18 afterView:folderCard];
 
     self.folderControl = [self buildFolderControl];
-    [self.stack addArrangedSubview:self.folderControl];
-    [self.stack setCustomSpacing:8 afterView:self.folderControl];
+    [folderStack addArrangedSubview:self.folderControl];
+    [folderStack setCustomSpacing:8 afterView:self.folderControl];
 
     self.folderHintLabel = [UILabel new];
     self.folderHintLabel.font = AWFont(UIFontTextStyleCaption1, UIFontWeightRegular);
     self.folderHintLabel.adjustsFontForContentSizeCategory = YES;
     self.folderHintLabel.textColor = AWMutedColor();
     self.folderHintLabel.numberOfLines = 0;
-    [self.stack addArrangedSubview:self.folderHintLabel];
-    [self.stack setCustomSpacing:12 afterView:self.folderHintLabel];
+    [folderStack addArrangedSubview:self.folderHintLabel];
+    [folderStack setCustomSpacing:12 afterView:self.folderHintLabel];
 
     UIView *deleteRow = [UIView new];
     deleteRow.translatesAutoresizingMaskIntoConstraints = NO;
@@ -308,16 +289,29 @@
         [self.deleteSwitch.trailingAnchor constraintEqualToAnchor:deleteRow.trailingAnchor constant:-16],
         [self.deleteSwitch.centerYAnchor constraintEqualToAnchor:deleteRow.centerYAnchor],
     ]];
-    [self.stack addArrangedSubview:deleteRow];
-    [self.stack setCustomSpacing:18 afterView:deleteRow];
+    [folderStack addArrangedSubview:deleteRow];
+    [folderStack setCustomSpacing:18 afterView:deleteRow];
 
     self.startButton = [AWDynamicButton buttonWithType:UIButtonTypeSystem];
     AWLayoutPillButton(self.startButton, AWAmberColor(), AWAmberInkColor());
     [self.startButton setTitle:@"开始监控" forState:UIControlStateNormal];
     [self.startButton.heightAnchor constraintEqualToConstant:54].active = YES;
     [self.startButton addTarget:self action:@selector(startMonitoring) forControlEvents:UIControlEventTouchUpInside];
-    [self.stack addArrangedSubview:self.startButton];
-    [self.stack setCustomSpacing:10 afterView:self.startButton];
+    [folderStack addArrangedSubview:self.startButton];
+    [folderStack setCustomSpacing:10 afterView:self.startButton];
+
+    self.stopButton = [AWDynamicButton buttonWithType:UIButtonTypeSystem];
+    [self.stopButton setTitle:@"停止监控" forState:UIControlStateNormal];
+    self.stopButton.titleLabel.font = AWFont(UIFontTextStyleHeadline, UIFontWeightSemibold);
+    [self.stopButton setTitleColor:AWInkColor() forState:UIControlStateNormal];
+    self.stopButton.backgroundColor = [AWInkColor() colorWithAlphaComponent:0.06];
+    self.stopButton.layer.cornerRadius = 14.0;
+    self.stopButton.layer.cornerCurve = kCACornerCurveContinuous;
+    [self.stopButton.heightAnchor constraintEqualToConstant:54].active = YES;
+    [self.stopButton addTarget:self action:@selector(stopMonitoring) forControlEvents:UIControlEventTouchUpInside];
+    self.stopButton.hidden = YES;
+    [folderStack addArrangedSubview:self.stopButton];
+    [folderStack setCustomSpacing:10 afterView:self.stopButton];
 
     self.validationLabel = [UILabel new];
     self.validationLabel.font = AWFont(UIFontTextStyleCaption1, UIFontWeightMedium);
@@ -325,7 +319,7 @@
     self.validationLabel.textColor = AWRustColor();
     self.validationLabel.numberOfLines = 0;
     self.validationLabel.hidden = YES;
-    [self.stack addArrangedSubview:self.validationLabel];
+    [folderStack addArrangedSubview:self.validationLabel];
 
     self.runNoteLabel = [UILabel new];
     self.runNoteLabel.font = AWFont(UIFontTextStyleCaption1, UIFontWeightRegular);
@@ -333,25 +327,7 @@
     self.runNoteLabel.textColor = AWMutedColor();
     self.runNoteLabel.numberOfLines = 0;
     self.runNoteLabel.text = @"开始后由 App 内后台服务继续运行，退到后台时通过静音音频保持监听。强制结束 App 会停止，重新打开后自动恢复。上传完成后保持静默，不轮询文件夹。";
-    [self.stack addArrangedSubview:self.runNoteLabel];
-    [self.stack setCustomSpacing:30 afterView:self.runNoteLabel];
-
-    UIView *activityHeader = [self sectionHeader:@"最近动态" actionTitle:@"全部" action:@selector(showAllActivity)];
-    [self.stack addArrangedSubview:activityHeader];
-    [self.stack setCustomSpacing:6 afterView:activityHeader];
-
-    self.activityStack = [UIStackView new];
-    self.activityStack.axis = UILayoutConstraintAxisVertical;
-    self.activityStack.spacing = 0.0;
-    [self.stack addArrangedSubview:self.activityStack];
-
-    self.activityEmptyLabel = [UILabel new];
-    self.activityEmptyLabel.font = AWFont(UIFontTextStyleSubheadline, UIFontWeightRegular);
-    self.activityEmptyLabel.adjustsFontForContentSizeCategory = YES;
-    self.activityEmptyLabel.textColor = AWMutedColor();
-    self.activityEmptyLabel.numberOfLines = 0;
-    self.activityEmptyLabel.text = @"还没有上传记录。\n新文件出现后，会在这里显示上传进度。";
-    [self.activityStack addArrangedSubview:self.activityEmptyLabel];
+    [folderStack addArrangedSubview:self.runNoteLabel];
 
     UIView *spacer = [UIView new];
     [spacer.heightAnchor constraintEqualToConstant:16].active = YES;
@@ -702,6 +678,7 @@
     [self.passwordField setFieldEnabled:!locked];
     self.testButton.hidden = locked;
     self.startButton.hidden = locked;
+    self.stopButton.hidden = !locked;
     self.folderControl.userInteractionEnabled = !locked;
     self.folderControl.alpha = locked ? 0.64 : 1.0;
     self.deleteSwitch.enabled = !locked;
@@ -1430,24 +1407,7 @@
 - (void)applyNavigationAppearance {
     UINavigationBar *navigationBar = self.navigationController.navigationBar;
     if (!navigationBar) return;
-    UINavigationBarAppearance *standard = [UINavigationBarAppearance new];
-    [standard configureWithOpaqueBackground];
-    standard.backgroundColor = AWPaperColor();
-    standard.shadowColor = AWRuleColor();
-    standard.titleTextAttributes = @{ NSForegroundColorAttributeName : AWInkColor(),
-                                      NSFontAttributeName : AWFont(UIFontTextStyleHeadline, UIFontWeightSemibold) };
-    standard.largeTitleTextAttributes = @{ NSForegroundColorAttributeName : AWInkColor(),
-                                           NSFontAttributeName : AWDisplayFont() };
-    UINavigationBarAppearance *scrollEdge = [UINavigationBarAppearance new];
-    [scrollEdge configureWithTransparentBackground];
-    scrollEdge.backgroundColor = UIColor.clearColor;
-    scrollEdge.shadowColor = UIColor.clearColor;
-    scrollEdge.largeTitleTextAttributes = standard.largeTitleTextAttributes;
-    scrollEdge.titleTextAttributes = standard.titleTextAttributes;
-    navigationBar.standardAppearance = standard;
-    navigationBar.scrollEdgeAppearance = scrollEdge;
-    navigationBar.compactAppearance = standard;
-    navigationBar.tintColor = AWAmberColor();
+    AWApplyNavigationBarAppearance(navigationBar);
     navigationBar.prefersLargeTitles = YES;
 }
 

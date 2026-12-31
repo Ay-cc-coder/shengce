@@ -16,7 +16,8 @@ include $(THEOS)/makefiles/common.mk
 APPLICATION_NAME := AudioWatch
 
 AudioWatch_FILES := AppMain.m AppDelegate.m SceneDelegate.m \
-	AWRootViewController.m AWFolderBrowserViewController.m AWActivityViewController.m \
+	AWRootViewController.m AWWorkbenchViewController.m AWRootTabBarController.m \
+	AWFolderBrowserViewController.m AWActivityViewController.m \
 	AWComponents.m AWTheme.m AWConfig.m AWPasswordStore.m AWDaemonClient.m AWShared.m AWLibraryClient.m \
 	AWLibraryViewController.m AWLibraryDetailViewController.m \
 	AWDaemon.m AWDirectoryWatcher.m AWUploader.m AWWebDAVClient.m AWBackgroundKeeper.m

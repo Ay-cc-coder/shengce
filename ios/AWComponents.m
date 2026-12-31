@@ -23,6 +23,126 @@
 }
 @end
 
+@implementation AWCardView
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    self = [super initWithFrame:frame];
+    if (!self) return nil;
+    self.translatesAutoresizingMaskIntoConstraints = NO;
+    self.layer.cornerRadius = 16.0;
+    self.layer.cornerCurve = kCACornerCurveContinuous;
+    self.layer.borderWidth = 1.0;
+
+    _stack = [[UIStackView alloc] initWithFrame:CGRectZero];
+    _stack.translatesAutoresizingMaskIntoConstraints = NO;
+    _stack.axis = UILayoutConstraintAxisVertical;
+    _stack.alignment = UIStackViewAlignmentFill;
+    _stack.spacing = 12.0;
+    [self addSubview:_stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [_stack.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:16],
+        [_stack.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-16],
+        [_stack.topAnchor constraintEqualToAnchor:self.topAnchor constant:16],
+        [_stack.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-16],
+    ]];
+    [self updateThemeColors];
+    return self;
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    self.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:16.0].CGPath;
+}
+
+- (void)updateThemeColors {
+    self.backgroundColor = AWSurfaceColor();
+    self.layer.borderColor = AWRuleColor().CGColor;
+    self.layer.shadowColor = UIColor.blackColor.CGColor;
+    self.layer.shadowOpacity = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.22 : 0.06;
+    self.layer.shadowRadius = 12.0;
+    self.layer.shadowOffset = CGSizeMake(0, 4);
+}
+
+@end
+
+@interface AWStatCardView ()
+@property(nonatomic, strong) UILabel *titleLabel;
+@property(nonatomic, strong) UIImageView *iconView;
+@property(nonatomic, assign) BOOL alert;
+@end
+
+@implementation AWStatCardView
+
+- (instancetype)initWithTitle:(NSString *)title symbol:(NSString *)symbol {
+    self = [super initWithFrame:CGRectZero];
+    if (!self) return nil;
+    self.stack.spacing = 3.0;
+    self.stack.alignment = UIStackViewAlignmentFill;
+
+    _titleLabel = [UILabel new];
+    _titleLabel.font = AWFont(UIFontTextStyleCaption1, UIFontWeightSemibold);
+    _titleLabel.adjustsFontForContentSizeCategory = YES;
+    _titleLabel.textColor = AWMutedColor();
+    _titleLabel.text = title;
+
+    _iconView = [[UIImageView alloc] initWithImage:AWIcon(symbol, 17, UIFontWeightSemibold)];
+    _iconView.translatesAutoresizingMaskIntoConstraints = NO;
+    _iconView.contentMode = UIViewContentModeCenter;
+    _iconView.layer.cornerRadius = 10.0;
+    _iconView.layer.cornerCurve = kCACornerCurveContinuous;
+    [NSLayoutConstraint activateConstraints:@[
+        [_iconView.widthAnchor constraintEqualToConstant:32],
+        [_iconView.heightAnchor constraintEqualToConstant:32],
+    ]];
+
+    UIView *spacer = [UIView new];
+    [spacer setContentHuggingPriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
+    UIStackView *titleRow = [[UIStackView alloc] initWithArrangedSubviews:@[ _titleLabel, spacer, _iconView ]];
+    titleRow.axis = UILayoutConstraintAxisHorizontal;
+    titleRow.alignment = UIStackViewAlignmentCenter;
+    titleRow.spacing = 8.0;
+
+    _valueLabel = [UILabel new];
+    UIFont *numeric = [UIFont monospacedDigitSystemFontOfSize:28 weight:UIFontWeightSemibold];
+    _valueLabel.font = [[UIFontMetrics metricsForTextStyle:UIFontTextStyleTitle1] scaledFontForFont:numeric];
+    _valueLabel.adjustsFontForContentSizeCategory = YES;
+    _valueLabel.textColor = AWInkColor();
+    _valueLabel.text = @"0";
+    _valueLabel.numberOfLines = 1;
+
+    _hintLabel = [UILabel new];
+    _hintLabel.font = AWFont(UIFontTextStyleCaption2, UIFontWeightRegular);
+    _hintLabel.adjustsFontForContentSizeCategory = YES;
+    _hintLabel.textColor = AWMutedColor();
+    _hintLabel.numberOfLines = 1;
+    _hintLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+
+    [self.stack addArrangedSubview:titleRow];
+    [self.stack addArrangedSubview:_valueLabel];
+    [self.stack addArrangedSubview:_hintLabel];
+    [self.heightAnchor constraintGreaterThanOrEqualToConstant:108].active = YES;
+    [self updateThemeColors];
+    return self;
+}
+
+- (void)setAlert:(BOOL)alert {
+    _alert = alert;
+    [self updateThemeColors];
+}
+
+- (void)updateThemeColors {
+    [super updateThemeColors];
+    self.titleLabel.textColor = AWMutedColor();
+    self.valueLabel.textColor = AWInkColor();
+    self.hintLabel.textColor = AWMutedColor();
+    self.iconView.backgroundColor = self.alert
+        ? [AWRustColor() colorWithAlphaComponent:0.12]
+        : [AWAmberColor() colorWithAlphaComponent:0.12];
+    self.iconView.tintColor = self.alert ? AWRustColor() : AWAmberColor();
+}
+
+@end
+
 @interface AWFieldView () <UITextFieldDelegate>
 @property(nonatomic, strong) UILabel *captionLabel;
 @property(nonatomic, strong) UITextField *textField;
@@ -517,6 +637,7 @@
 @property(nonatomic, strong) UILabel *pathLabel;
 @property(nonatomic, strong) UILabel *lastUploadLabel;
 @property(nonatomic, strong) AWSignalView *signal;
+@property(nonatomic, strong) UIView *ruleView;
 @end
 
 @implementation AWMonitorView
@@ -525,11 +646,11 @@
     self = [super initWithFrame:frame];
     if (!self) return nil;
     self.translatesAutoresizingMaskIntoConstraints = NO;
-    self.backgroundColor = AWMonitorColor();
-    self.layer.cornerRadius = 22.0;
+    self.backgroundColor = AWSurfaceColor();
+    self.layer.cornerRadius = 16.0;
     self.layer.cornerCurve = kCACornerCurveContinuous;
     self.layer.borderWidth = 1.0;
-    self.layer.borderColor = [AWMonitorTextColor() colorWithAlphaComponent:0.10].CGColor;
+    self.layer.borderColor = AWRuleColor().CGColor;
 
     _dot = [[AWStatusDotView alloc] initWithFrame:CGRectZero];
     _dot.translatesAutoresizingMaskIntoConstraints = NO;
@@ -539,12 +660,12 @@
     _stateLabel = [UILabel new];
     _stateLabel.font = AWFont(UIFontTextStyleFootnote, UIFontWeightSemibold);
     _stateLabel.adjustsFontForContentSizeCategory = YES;
-    _stateLabel.textColor = AWMonitorTextColor();
+    _stateLabel.textColor = AWInkColor();
 
     _networkLabel = [UILabel new];
     _networkLabel.font = AWFont(UIFontTextStyleCaption2, UIFontWeightMedium);
     _networkLabel.adjustsFontForContentSizeCategory = YES;
-    _networkLabel.textColor = AWMonitorMutedColor();
+    _networkLabel.textColor = AWMutedColor();
     _networkLabel.textAlignment = NSTextAlignmentRight;
     [_networkLabel setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
 
@@ -558,12 +679,12 @@
     _countLabel = [UILabel new];
     _countLabel.font = AWNumericFont();
     _countLabel.adjustsFontForContentSizeCategory = YES;
-    _countLabel.textColor = AWMonitorTextColor();
+    _countLabel.textColor = AWInkColor();
     _countLabel.text = @"0";
     _countCaption = [UILabel new];
     _countCaption.font = AWFont(UIFontTextStyleCaption1, UIFontWeightMedium);
     _countCaption.adjustsFontForContentSizeCategory = YES;
-    _countCaption.textColor = AWMonitorMutedColor();
+    _countCaption.textColor = AWMutedColor();
     _countCaption.text = @"个文件待上传";
     _countCaption.numberOfLines = 1;
 
@@ -574,19 +695,19 @@
 
     _folderCaption = [UILabel new];
     _folderCaption.font = AWFont(UIFontTextStyleCaption1, UIFontWeightSemibold);
-    _folderCaption.textColor = AWMonitorMutedColor();
+    _folderCaption.textColor = AWMutedColor();
     _folderCaption.text = @"监控文件夹";
     _pathLabel = [UILabel new];
     _pathLabel.font = AWPathFont();
     _pathLabel.adjustsFontForContentSizeCategory = YES;
-    _pathLabel.textColor = AWMonitorTextColor();
+    _pathLabel.textColor = AWInkColor();
     _pathLabel.numberOfLines = 2;
     _pathLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
     _pathLabel.text = @"还没有选择文件夹";
     _lastUploadLabel = [UILabel new];
     _lastUploadLabel.font = AWFont(UIFontTextStyleCaption2, UIFontWeightRegular);
     _lastUploadLabel.adjustsFontForContentSizeCategory = YES;
-    _lastUploadLabel.textColor = AWMonitorMutedColor();
+    _lastUploadLabel.textColor = AWMutedColor();
     _lastUploadLabel.text = @"新文件出现后会自动上传";
     _lastUploadLabel.numberOfLines = 1;
 
@@ -608,20 +729,20 @@
 
     _scanButton = [AWDynamicButton buttonWithType:UIButtonTypeSystem];
     _scanButton.translatesAutoresizingMaskIntoConstraints = NO;
-    _scanButton.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.09];
-    _scanButton.layer.cornerRadius = 11.0;
+    _scanButton.backgroundColor = AWAmberColor();
+    _scanButton.layer.cornerRadius = 10.0;
     [_scanButton setTitle:@"立即扫描" forState:UIControlStateNormal];
-    [_scanButton setTitleColor:AWMonitorTextColor() forState:UIControlStateNormal];
+    [_scanButton setTitleColor:AWAmberInkColor() forState:UIControlStateNormal];
     _scanButton.titleLabel.font = AWFont(UIFontTextStyleCaption1, UIFontWeightSemibold);
     _scanButton.contentEdgeInsets = UIEdgeInsetsMake(0, 12, 0, 12);
     [_scanButton.heightAnchor constraintEqualToConstant:44].active = YES;
 
     _stopButton = [AWDynamicButton buttonWithType:UIButtonTypeSystem];
     _stopButton.translatesAutoresizingMaskIntoConstraints = NO;
-    _stopButton.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.06];
-    _stopButton.layer.cornerRadius = 11.0;
+    _stopButton.backgroundColor = [AWInkColor() colorWithAlphaComponent:0.06];
+    _stopButton.layer.cornerRadius = 10.0;
     [_stopButton setTitle:@"停止监控" forState:UIControlStateNormal];
-    [_stopButton setTitleColor:AWMonitorMutedColor() forState:UIControlStateNormal];
+    [_stopButton setTitleColor:AWInkColor() forState:UIControlStateNormal];
     _stopButton.titleLabel.font = AWFont(UIFontTextStyleCaption1, UIFontWeightSemibold);
     _stopButton.contentEdgeInsets = UIEdgeInsetsMake(0, 12, 0, 12);
     [_stopButton.heightAnchor constraintEqualToConstant:44].active = YES;
@@ -633,11 +754,11 @@
     bottom.alignment = UIStackViewAlignmentCenter;
     bottom.spacing = 8.0;
 
-    UIView *rule = [UIView new];
-    rule.translatesAutoresizingMaskIntoConstraints = NO;
-    rule.backgroundColor = [AWMonitorTextColor() colorWithAlphaComponent:0.10];
+    self.ruleView = [UIView new];
+    self.ruleView.translatesAutoresizingMaskIntoConstraints = NO;
+    self.ruleView.backgroundColor = AWRuleColor();
 
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[ top, middle, rule, bottom ]];
+    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[ top, middle, self.ruleView, bottom ]];
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     stack.axis = UILayoutConstraintAxisVertical;
     stack.spacing = 15.0;
@@ -647,9 +768,31 @@
         [stack.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-18],
         [stack.topAnchor constraintEqualToAnchor:self.topAnchor constant:16],
         [stack.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-16],
-        [rule.heightAnchor constraintEqualToConstant:0.5],
+        [self.ruleView.heightAnchor constraintEqualToConstant:0.5],
     ]];
+    [self updateThemeColors];
     return self;
+}
+
+- (void)updateThemeColors {
+    self.backgroundColor = AWSurfaceColor();
+    self.layer.borderColor = AWRuleColor().CGColor;
+    self.ruleView.backgroundColor = AWRuleColor();
+    self.stateLabel.textColor = AWInkColor();
+    self.networkLabel.textColor = AWMutedColor();
+    self.countLabel.textColor = AWInkColor();
+    self.countCaption.textColor = AWMutedColor();
+    self.folderCaption.textColor = AWMutedColor();
+    self.pathLabel.textColor = AWInkColor();
+    self.lastUploadLabel.textColor = AWMutedColor();
+    self.scanButton.backgroundColor = AWAmberColor();
+    [self.scanButton setTitleColor:AWAmberInkColor() forState:UIControlStateNormal];
+    self.stopButton.backgroundColor = [AWInkColor() colorWithAlphaComponent:0.06];
+    [self.stopButton setTitleColor:AWInkColor() forState:UIControlStateNormal];
+    self.layer.shadowColor = UIColor.blackColor.CGColor;
+    self.layer.shadowOpacity = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.22 : 0.06;
+    self.layer.shadowRadius = 12.0;
+    self.layer.shadowOffset = CGSizeMake(0, 4);
 }
 
 - (void)updateStateText:(NSString *)stateText
@@ -697,9 +840,15 @@
     AWToastView *toast = [AWToastView new];
     toast.tag = 99221;
     toast.translatesAutoresizingMaskIntoConstraints = NO;
-    toast.backgroundColor = AWMonitorColor();
+    toast.backgroundColor = AWSurfaceColor();
     toast.layer.cornerRadius = 12.0;
     toast.layer.cornerCurve = kCACornerCurveContinuous;
+    toast.layer.borderWidth = 1.0;
+    toast.layer.borderColor = AWRuleColor().CGColor;
+    toast.layer.shadowColor = UIColor.blackColor.CGColor;
+    toast.layer.shadowOpacity = 0.08;
+    toast.layer.shadowRadius = 16.0;
+    toast.layer.shadowOffset = CGSizeMake(0, 6);
     toast.alpha = 0.0;
     toast.transform = CGAffineTransformMakeTranslation(0, 8);
     UILabel *label = [UILabel new];
@@ -707,7 +856,7 @@
     label.text = message;
     label.font = AWFont(UIFontTextStyleFootnote, UIFontWeightMedium);
     label.adjustsFontForContentSizeCategory = YES;
-    label.textColor = AWMonitorTextColor();
+    label.textColor = AWInkColor();
     label.numberOfLines = 2;
     label.textAlignment = NSTextAlignmentCenter;
     [toast addSubview:label];

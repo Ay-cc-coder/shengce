@@ -2,6 +2,7 @@
 #import "AWLibraryDetailViewController.h"
 #import "AWLibraryClient.h"
 #import "AWComponents.h"
+#import "AWConfig.h"
 #import "AWPasswordStore.h"
 #import "AWShared.h"
 #import "AWTheme.h"
@@ -21,6 +22,17 @@ static NSString *AWLibraryDate(NSString *value) {
     return date ? AWShortTimeString(date.timeIntervalSince1970) : value;
 }
 
+@interface AWLibraryCell : UITableViewCell
+@end
+
+@implementation AWLibraryCell
+
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
+    return [super initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:reuseIdentifier];
+}
+
+@end
+
 @interface AWLibraryViewController () <UITableViewDataSource, UITableViewDelegate>
 @property(nonatomic, copy) NSString *baseURL;
 @property(nonatomic, strong) AWLibraryClient *client;
@@ -29,20 +41,32 @@ static NSString *AWLibraryDate(NSString *value) {
 @property(nonatomic, strong) UILabel *emptyLabel;
 @property(nonatomic, strong) UIView *loginView;
 @property(nonatomic, strong) AWFieldView *passwordField;
+@property(nonatomic, strong) UILabel *baseLabel;
 @property(nonatomic, strong) UILabel *loginError;
 @property(nonatomic, strong) UIActivityIndicatorView *spinner;
 @property(nonatomic, strong) NSArray<NSDictionary *> *recordings;
 @property(nonatomic, strong) NSArray<NSDictionary *> *actions;
 @property(nonatomic, assign) BOOL authenticated;
 @property(nonatomic, assign) BOOL loading;
+@property(nonatomic, assign, readwrite) AWLibraryMode mode;
+@property(nonatomic, copy) NSString *lastAutoLoginBaseURL;
 @end
 
 @implementation AWLibraryViewController
 
+- (instancetype)initWithMode:(AWLibraryMode)mode {
+    return [self initWithBaseURL:@"" mode:mode];
+}
+
 - (instancetype)initWithBaseURL:(NSString *)baseURL {
+    return [self initWithBaseURL:baseURL mode:AWLibraryModeBoth];
+}
+
+- (instancetype)initWithBaseURL:(NSString *)baseURL mode:(AWLibraryMode)mode {
     self = [super initWithNibName:nil bundle:nil];
     if (self) {
         _baseURL = [baseURL copy] ?: @"";
+        _mode = mode;
         _recordings = @[];
         _actions = @[];
     }
@@ -55,51 +79,110 @@ static NSString *AWLibraryDate(NSString *value) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"服务器资料库";
+    self.title = [self modeTitle];
     self.view.backgroundColor = AWPaperColor();
-    self.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+    self.navigationItem.largeTitleDisplayMode = self.mode == AWLibraryModeBoth
+        ? UINavigationItemLargeTitleDisplayModeNever
+        : UINavigationItemLargeTitleDisplayModeAlways;
     self.client = [AWLibraryClient new];
 
+    [self resolveBaseURL];
     [self buildTable];
     [self buildLogin];
     [self updateEmptyState];
 
     NSString *saved = [AWPasswordStore loadPasswordForAccount:@"library"];
     if (self.baseURL.length && saved.length) {
+        self.lastAutoLoginBaseURL = self.baseURL;
         [self showLoadingState:YES];
         [self loginWithPassword:saved];
     } else {
-        [self showLoginWithError:self.baseURL.length ? nil : @"请先在首页填写服务器地址，资料库会自动复用该地址。"];
+        [self showLoginWithError:self.baseURL.length ? nil : @"请先在「设置」填写服务器地址，录音和待办会自动复用该地址。"];
     }
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    [self resolveBaseURL];
+    [self refreshBaseLabel];
+    if (self.authenticated) {
+        if (self.loginView.hidden) [self reloadData];
+        return;
+    }
+    if (self.loading) return;
+    NSString *saved = [AWPasswordStore loadPasswordForAccount:@"library"];
+    if (self.baseURL.length && saved.length &&
+        ![self.baseURL isEqualToString:self.lastAutoLoginBaseURL ?: @""]) {
+        self.lastAutoLoginBaseURL = self.baseURL;
+        [self showLoadingState:YES];
+        [self loginWithPassword:saved];
+        return;
+    }
+    if (!self.loginView.hidden && self.baseURL.length == 0) {
+        self.loginError.text = @"请先在「设置」填写服务器地址，录音和待办会自动复用该地址。";
+        self.loginError.hidden = NO;
+    }
+}
+
+- (NSString *)modeTitle {
+    switch (self.mode) {
+        case AWLibraryModeRecordings: return @"录音";
+        case AWLibraryModeActions: return @"待办";
+        default: return @"服务器资料库";
+    }
+}
+
+- (BOOL)isShowingActions {
+    if (self.mode == AWLibraryModeActions) return YES;
+    if (self.mode == AWLibraryModeRecordings) return NO;
+    return self.segment.selectedSegmentIndex == 1;
+}
+
+- (void)resolveBaseURL {
+    if (self.baseURL.length) return;
+    AWConfig *config = [AWConfig loadLocal];
+    NSString *raw = config.server ?: @"";
+    if (raw.length == 0) return;
+    NSString *error = nil;
+    NSURL *url = AWWebUIURLFromServer(raw, &error);
+    if (url) self.baseURL = url.absoluteString;
+}
+
+- (void)refreshBaseLabel {
+    self.baseLabel.text = self.baseURL.length ? self.baseURL : @"尚未获取到服务器地址";
 }
 
 - (void)buildTable {
     self.segment = [[UISegmentedControl alloc] initWithItems:@[ @"录音", @"待办" ]];
-    self.segment.selectedSegmentIndex = 0;
+    self.segment.selectedSegmentIndex = self.mode == AWLibraryModeActions ? 1 : 0;
     self.segment.translatesAutoresizingMaskIntoConstraints = NO;
     [self.segment addTarget:self action:@selector(segmentChanged) forControlEvents:UIControlEventValueChanged];
 
-    UIView *header = [UIView new];
-    header.frame = CGRectMake(0, 0, self.view.bounds.size.width, 54);
-    header.backgroundColor = AWPaperColor();
-    [header addSubview:self.segment];
-    [NSLayoutConstraint activateConstraints:@[
-        [self.segment.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:20],
-        [self.segment.trailingAnchor constraintEqualToAnchor:header.trailingAnchor constant:-20],
-        [self.segment.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
-    ]];
+    UIView *header = nil;
+    if (self.mode == AWLibraryModeBoth) {
+        header = [UIView new];
+        header.frame = CGRectMake(0, 0, self.view.bounds.size.width, 54);
+        header.backgroundColor = AWPaperColor();
+        [header addSubview:self.segment];
+        [NSLayoutConstraint activateConstraints:@[
+            [self.segment.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:20],
+            [self.segment.trailingAnchor constraintEqualToAnchor:header.trailingAnchor constant:-20],
+            [self.segment.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
+        ]];
+    }
 
-    self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
     self.tableView.translatesAutoresizingMaskIntoConstraints = NO;
     self.tableView.backgroundColor = AWPaperColor();
-    self.tableView.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.tableView.separatorStyle = UITableViewCellSeparatorStyleSingleLine;
+    self.tableView.separatorColor = AWRuleColor();
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     self.tableView.estimatedRowHeight = 72;
     self.tableView.dataSource = self;
     self.tableView.delegate = self;
-    self.tableView.tableHeaderView = header;
+    self.tableView.tableHeaderView = header ?: [self tableHintHeader];
     self.tableView.contentInset = UIEdgeInsetsMake(0, 0, 24, 0);
-    [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"LibraryCell"];
+    [self.tableView registerClass:AWLibraryCell.class forCellReuseIdentifier:@"LibraryCell"];
     UIRefreshControl *refresh = [UIRefreshControl new];
     refresh.tintColor = AWAmberColor();
     [refresh addTarget:self action:@selector(reloadData) forControlEvents:UIControlEventValueChanged];
@@ -126,6 +209,21 @@ static NSString *AWLibraryDate(NSString *value) {
     ]];
 }
 
+- (UIView *)tableHintHeader {
+    UIView *container = [[UIView alloc] initWithFrame:CGRectMake(0, 0, self.view.bounds.size.width, 60)];
+    container.backgroundColor = AWPaperColor();
+    UILabel *label = [[UILabel alloc] initWithFrame:CGRectMake(20, 6, MAX(0, self.view.bounds.size.width - 40), 48)];
+    label.autoresizingMask = UIViewAutoresizingFlexibleWidth;
+    label.font = AWFont(UIFontTextStyleCaption1, UIFontWeightRegular);
+    label.textColor = AWMutedColor();
+    label.numberOfLines = 2;
+    label.text = self.mode == AWLibraryModeActions
+        ? @"待办由你在录音对话里手动添加，系统不会自动生成。"
+        : @"服务器上的录音；点按一条可查看转写、摘要和待办。";
+    [container addSubview:label];
+    return container;
+}
+
 - (void)buildLogin {
     self.loginView = [UIView new];
     self.loginView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -148,13 +246,13 @@ static NSString *AWLibraryDate(NSString *value) {
     title.font = AWFont(UIFontTextStyleTitle3, UIFontWeightSemibold);
     title.textColor = AWInkColor();
     title.textAlignment = NSTextAlignmentCenter;
-    UILabel *base = [UILabel new];
-    base.text = self.baseURL.length ? self.baseURL : @"尚未获取到服务器地址";
-    base.font = AWFont(UIFontTextStyleCaption1, UIFontWeightRegular);
-    base.textColor = AWMutedColor();
-    base.textAlignment = NSTextAlignmentCenter;
-    base.numberOfLines = 2;
-    base.lineBreakMode = NSLineBreakByTruncatingMiddle;
+    self.baseLabel = [UILabel new];
+    self.baseLabel.font = AWFont(UIFontTextStyleCaption1, UIFontWeightRegular);
+    self.baseLabel.textColor = AWMutedColor();
+    self.baseLabel.textAlignment = NSTextAlignmentCenter;
+    self.baseLabel.numberOfLines = 2;
+    self.baseLabel.lineBreakMode = NSLineBreakByTruncatingMiddle;
+    [self refreshBaseLabel];
     self.passwordField = [[AWFieldView alloc] initWithTitle:@"声册管理员密码"
                                                  placeholder:@"WebUI 登录密码"
                                                       secure:YES
@@ -181,19 +279,21 @@ static NSString *AWLibraryDate(NSString *value) {
     self.spinner.color = AWAmberColor();
     self.spinner.hidesWhenStopped = YES;
 
-    UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[ icon, title, base, self.passwordField, self.loginError, button, self.spinner ]];
-    stack.translatesAutoresizingMaskIntoConstraints = NO;
-    stack.axis = UILayoutConstraintAxisVertical;
+    AWCardView *card = [AWCardView new];
+    UIStackView *stack = card.stack;
     stack.alignment = UIStackViewAlignmentFill;
     stack.spacing = 14;
+    for (UIView *view in @[ icon, title, self.baseLabel, self.passwordField, self.loginError, button, self.spinner ]) {
+        [stack addArrangedSubview:view];
+    }
     [stack setCustomSpacing:2 afterView:icon];
-    [stack setCustomSpacing:24 afterView:base];
+    [stack setCustomSpacing:24 afterView:self.baseLabel];
     [stack setCustomSpacing:18 afterView:self.loginError];
-    [self.loginView addSubview:stack];
+    [self.loginView addSubview:card];
     [NSLayoutConstraint activateConstraints:@[
-        [stack.leadingAnchor constraintEqualToAnchor:self.loginView.leadingAnchor constant:32],
-        [stack.trailingAnchor constraintEqualToAnchor:self.loginView.trailingAnchor constant:-32],
-        [stack.centerYAnchor constraintEqualToAnchor:self.loginView.centerYAnchor constant:-30],
+        [card.leadingAnchor constraintEqualToAnchor:self.loginView.leadingAnchor constant:20],
+        [card.trailingAnchor constraintEqualToAnchor:self.loginView.trailingAnchor constant:-20],
+        [card.centerYAnchor constraintEqualToAnchor:self.loginView.centerYAnchor constant:-30],
     ]];
 }
 
@@ -234,7 +334,7 @@ static NSString *AWLibraryDate(NSString *value) {
 
 - (void)loginWithPassword:(NSString *)password {
     if (self.baseURL.length == 0) {
-        [self showLoginWithError:@"请先在首页填写服务器地址。"];
+        [self showLoginWithError:@"请先在「设置」填写服务器地址，录音和待办会自动复用该地址。"];
         return;
     }
     __weak typeof(self) weakSelf = self;
@@ -261,30 +361,50 @@ static NSString *AWLibraryDate(NSString *value) {
     if (self.loading) return;
     self.loading = YES;
     __weak typeof(self) weakSelf = self;
+    if (self.mode == AWLibraryModeActions) {
+        [self.client fetchActions:^(NSArray<NSDictionary *> *actions, NSError *error) {
+            typeof(self) self = weakSelf;
+            if (!self) return;
+            if (!error) self.actions = actions ?: @[];
+            [self finishLoadingWithError:error];
+        }];
+        return;
+    }
+    if (self.mode == AWLibraryModeRecordings) {
+        [self.client fetchRecordings:^(NSArray<NSDictionary *> *items, NSError *error) {
+            typeof(self) self = weakSelf;
+            if (!self) return;
+            if (!error) self.recordings = items ?: @[];
+            [self finishLoadingWithError:error];
+        }];
+        return;
+    }
     [self.client fetchRecordings:^(NSArray<NSDictionary *> *items, NSError *error) {
         typeof(self) self = weakSelf;
         if (!self) return;
         if (error) {
-            self.loading = NO;
-            [self.tableView.refreshControl endRefreshing];
-            [self handleLoadError:error];
+            [self finishLoadingWithError:error];
             return;
         }
         self.recordings = items ?: @[];
         [self.client fetchActions:^(NSArray<NSDictionary *> *actions, NSError *actionError) {
             typeof(self) self = weakSelf;
             if (!self) return;
-            self.loading = NO;
-            [self.tableView.refreshControl endRefreshing];
-            if (actionError) {
-                [self handleLoadError:actionError];
-                return;
-            }
-            self.actions = actions ?: @[];
-            [self.tableView reloadData];
-            [self updateEmptyState];
+            if (!actionError) self.actions = actions ?: @[];
+            [self finishLoadingWithError:actionError];
         }];
     }];
+}
+
+- (void)finishLoadingWithError:(NSError *)error {
+    self.loading = NO;
+    [self.tableView.refreshControl endRefreshing];
+    if (error) {
+        [self handleLoadError:error];
+        return;
+    }
+    [self.tableView reloadData];
+    [self updateEmptyState];
 }
 
 - (void)handleLoadError:(NSError *)error {
@@ -303,16 +423,16 @@ static NSString *AWLibraryDate(NSString *value) {
 }
 
 - (NSArray<NSDictionary *> *)currentItems {
-    return self.segment.selectedSegmentIndex == 0 ? self.recordings : self.actions;
+    return [self isShowingActions] ? self.actions : self.recordings;
 }
 
 - (void)updateEmptyState {
     NSInteger count = self.currentItems.count;
     self.emptyLabel.hidden = self.loginView.hidden == NO || count > 0;
     if (!self.emptyLabel.hidden) {
-        self.emptyLabel.text = self.segment.selectedSegmentIndex == 0
-            ? @"还没有录音。\n上传并处理完成后会出现在这里。"
-            : @"还没有待办。\n在录音详情里添加的待办会出现在这里。";
+        self.emptyLabel.text = [self isShowingActions]
+            ? @"还没有待办。\n打开录音，在详情里点「添加待办」手动记下来。"
+            : @"还没有录音。\n上传并处理完成后会出现在这里。";
     }
     self.tableView.hidden = self.loginView.hidden == NO;
 }
@@ -333,9 +453,9 @@ static NSString *AWLibraryDate(NSString *value) {
     label.font = AWFont(UIFontTextStyleFootnote, UIFontWeightSemibold);
     label.textColor = AWMutedColor();
     NSInteger count = self.currentItems.count;
-    label.text = self.segment.selectedSegmentIndex == 0
-        ? [NSString stringWithFormat:@"录音 · %ld", (long)count]
-        : [NSString stringWithFormat:@"待办 · %ld", (long)count];
+    label.text = [self isShowingActions]
+        ? [NSString stringWithFormat:@"待办 · %ld", (long)count]
+        : [NSString stringWithFormat:@"录音 · %ld", (long)count];
     [header addSubview:label];
     [NSLayoutConstraint activateConstraints:@[
         [label.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:20],
@@ -346,7 +466,9 @@ static NSString *AWLibraryDate(NSString *value) {
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:@"LibraryCell" forIndexPath:indexPath];
-    cell.backgroundColor = AWPaperColor();
+    cell.backgroundColor = AWSurfaceColor();
+    cell.contentView.backgroundColor = AWSurfaceColor();
+    cell.separatorInset = UIEdgeInsetsMake(0, 52, 0, 0);
     cell.textLabel.font = AWFont(UIFontTextStyleBody, UIFontWeightSemibold);
     cell.textLabel.textColor = AWInkColor();
     cell.textLabel.numberOfLines = 2;
@@ -358,7 +480,7 @@ static NSString *AWLibraryDate(NSString *value) {
     cell.imageView.tintColor = AWAmberColor();
     cell.selectionStyle = UITableViewCellSelectionStyleDefault;
     NSDictionary *item = self.currentItems[indexPath.row];
-    if (self.segment.selectedSegmentIndex == 0) {
+    if (![self isShowingActions]) {
         cell.textLabel.text = [item[@"title"] isKindOfClass:NSString.class] ? item[@"title"] : (item[@"name"] ?: @"未命名录音");
         NSDictionary *contact = [item[@"contact"] isKindOfClass:NSDictionary.class] ? item[@"contact"] : nil;
         NSMutableArray *parts = [NSMutableArray array];
@@ -384,7 +506,7 @@ static NSString *AWLibraryDate(NSString *value) {
 }
 
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath {
-    if (self.segment.selectedSegmentIndex != 1) return nil;
+    if (![self isShowingActions]) return nil;
     NSDictionary *item = self.currentItems[indexPath.row];
     BOOL done = [item[@"done"] boolValue];
     UIContextualAction *toggle = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal
@@ -407,7 +529,7 @@ static NSString *AWLibraryDate(NSString *value) {
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     NSDictionary *item = self.currentItems[indexPath.row];
-    if (self.segment.selectedSegmentIndex == 1) {
+    if ([self isShowingActions]) {
         NSDictionary *recording = [item[@"recording"] isKindOfClass:NSDictionary.class] ? item[@"recording"] : nil;
         if (!recording) return;
         item = recording;

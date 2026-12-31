@@ -31,49 +31,49 @@ static UIColor *AWColor(NSString *lightHex, NSString *darkHex) {
 UIColor *AWInkColor(void) {
     static UIColor *color;
     static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{ color = AWColor(@"#241A11", @"#F5EDDF"); });
+    dispatch_once(&onceToken, ^{ color = AWColor(@"#1C1915", @"#F5EDDF"); });
     return color;
 }
 
 UIColor *AWPaperColor(void) {
     static UIColor *color;
     static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{ color = AWColor(@"#F2EBDD", @"#15100B"); });
+    dispatch_once(&onceToken, ^{ color = AWColor(@"#F4F1EB", @"#15100B"); });
     return color;
 }
 
 UIColor *AWSurfaceColor(void) {
     static UIColor *color;
     static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{ color = AWColor(@"#FBF6EA", @"#201811"); });
+    dispatch_once(&onceToken, ^{ color = AWColor(@"#FFFFFF", @"#201811"); });
     return color;
 }
 
 UIColor *AWMutedColor(void) {
     static UIColor *color;
     static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{ color = AWColor(@"#776858", @"#B9AA96"); });
+    dispatch_once(&onceToken, ^{ color = AWColor(@"#736C61", @"#B9AA96"); });
     return color;
 }
 
 UIColor *AWFaintColor(void) {
     static UIColor *color;
     static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{ color = AWColor(@"#A29380", @"#7D7163"); });
+    dispatch_once(&onceToken, ^{ color = AWColor(@"#9A9286", @"#8B7F70"); });
     return color;
 }
 
 UIColor *AWRuleColor(void) {
     static UIColor *color;
     static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{ color = AWColor(@"#D9CDB9", @"#3B2E21"); });
+    dispatch_once(&onceToken, ^{ color = AWColor(@"#E8E2D8", @"#3B3027"); });
     return color;
 }
 
 UIColor *AWAmberColor(void) {
     static UIColor *color;
     static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{ color = AWColor(@"#B0741A", @"#E7AE4B"); });
+    dispatch_once(&onceToken, ^{ color = AWColor(@"#B46B1C", @"#E7AE4B"); });
     return color;
 }
 
@@ -87,42 +87,42 @@ UIColor *AWAmberInkColor(void) {
 UIColor *AWAmberTextColor(void) {
     static UIColor *color;
     static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{ color = AWColor(@"#8F5C10", @"#E7AE4B"); });
+    dispatch_once(&onceToken, ^{ color = AWColor(@"#84490C", @"#E7AE4B"); });
     return color;
 }
 
 UIColor *AWSignalColor(void) {
     static UIColor *color;
     static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{ color = AWColor(@"#356B4D", @"#7EBA91"); });
+    dispatch_once(&onceToken, ^{ color = AWColor(@"#3E7658", @"#7EBA91"); });
     return color;
 }
 
 UIColor *AWRustColor(void) {
     static UIColor *color;
     static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{ color = AWColor(@"#AE4A34", @"#E4876F"); });
+    dispatch_once(&onceToken, ^{ color = AWColor(@"#B34D35", @"#E4876F"); });
     return color;
 }
 
 UIColor *AWMonitorColor(void) {
     static UIColor *color;
     static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{ color = AWColor(@"#26190F", @"#21160E"); });
+    dispatch_once(&onceToken, ^{ color = AWColor(@"#FFFFFF", @"#201811"); });
     return color;
 }
 
 UIColor *AWMonitorTextColor(void) {
     static UIColor *color;
     static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{ color = AWColor(@"#F6ECDA", @"#F6ECDA"); });
+    dispatch_once(&onceToken, ^{ color = AWColor(@"#1C1915", @"#F5EDDF"); });
     return color;
 }
 
 UIColor *AWMonitorMutedColor(void) {
     static UIColor *color;
     static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{ color = AWColor(@"#B6A38A", @"#B6A38A"); });
+    dispatch_once(&onceToken, ^{ color = AWColor(@"#736C61", @"#B9AA96"); });
     return color;
 }
 
@@ -132,12 +132,12 @@ UIFont *AWFont(UIFontTextStyle style, UIFontWeight weight) {
 }
 
 UIFont *AWDisplayFont(void) {
-    UIFont *base = [UIFont systemFontOfSize:34 weight:UIFontWeightBold];
+    UIFont *base = [UIFont systemFontOfSize:30 weight:UIFontWeightBold];
     return [[UIFontMetrics metricsForTextStyle:UIFontTextStyleLargeTitle] scaledFontForFont:base];
 }
 
 UIFont *AWNumericFont(void) {
-    UIFont *base = [UIFont monospacedDigitSystemFontOfSize:50 weight:UIFontWeightSemibold];
+    UIFont *base = [UIFont monospacedDigitSystemFontOfSize:40 weight:UIFontWeightSemibold];
     return [[UIFontMetrics metricsForTextStyle:UIFontTextStyleLargeTitle] scaledFontForFont:base];
 }
 
@@ -149,6 +149,26 @@ UIFont *AWPathFont(void) {
 UIImage *AWIcon(NSString *symbolName, CGFloat pointSize, UIFontWeight weight) {
     UIImageConfiguration *configuration = [UIImageSymbolConfiguration configurationWithPointSize:pointSize weight:weight];
     return [UIImage systemImageNamed:symbolName withConfiguration:configuration];
+}
+
+void AWApplyNavigationBarAppearance(UINavigationBar *navigationBar) {
+    if (!navigationBar) return;
+    UINavigationBarAppearance *standard = [UINavigationBarAppearance new];
+    [standard configureWithOpaqueBackground];
+    standard.backgroundColor = AWSurfaceColor();
+    standard.shadowColor = AWRuleColor();
+    standard.titleTextAttributes = @{
+        NSForegroundColorAttributeName : AWInkColor(),
+        NSFontAttributeName : AWFont(UIFontTextStyleHeadline, UIFontWeightSemibold)
+    };
+    standard.largeTitleTextAttributes = @{
+        NSForegroundColorAttributeName : AWInkColor(),
+        NSFontAttributeName : AWDisplayFont()
+    };
+    navigationBar.standardAppearance = standard;
+    navigationBar.scrollEdgeAppearance = standard;
+    navigationBar.compactAppearance = standard;
+    navigationBar.tintColor = AWAmberColor();
 }
 
 void AWApplyPressStyle(UIButton *button) {

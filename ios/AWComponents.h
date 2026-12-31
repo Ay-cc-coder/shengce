@@ -4,6 +4,17 @@
 
 NS_ASSUME_NONNULL_BEGIN
 
+@interface AWCardView : AWDynamicView
+@property(nonatomic, strong, readonly) UIStackView *stack;
+@end
+
+@interface AWStatCardView : AWCardView
+@property(nonatomic, strong, readonly) UILabel *valueLabel;
+@property(nonatomic, strong, readonly) UILabel *hintLabel;
+- (instancetype)initWithTitle:(NSString *)title symbol:(NSString *)symbol;
+- (void)setAlert:(BOOL)alert;
+@end
+
 @interface AWFieldView : AWDynamicView
 @property(nonatomic, strong, readonly) UILabel *captionLabel;
 @property(nonatomic, strong, readonly) UITextField *textField;

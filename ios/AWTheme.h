@@ -25,6 +25,7 @@ FOUNDATION_EXPORT UIImage * _Nullable AWIcon(NSString *symbolName, CGFloat point
 
 FOUNDATION_EXPORT void AWApplyPressStyle(UIButton *button);
 FOUNDATION_EXPORT void AWLayoutPillButton(UIButton *button, UIColor *background, UIColor *foreground);
+FOUNDATION_EXPORT void AWApplyNavigationBarAppearance(UINavigationBar *navigationBar);
 
 @interface AWDynamicView : UIView
 @end

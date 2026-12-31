@@ -37,6 +37,8 @@ static NSString *AWTimecode(double seconds) {
 @property(nonatomic, strong) UILabel *keyPointsLabel;
 @property(nonatomic, strong) UITextView *transcriptView;
 @property(nonatomic, strong) UILabel *actionsLabel;
+@property(nonatomic, strong) UIStackView *actionsStack;
+@property(nonatomic, strong) UILabel *actionsEmptyLabel;
 @property(nonatomic, strong) UIButton *playButton;
 @property(nonatomic, strong) UIActivityIndicatorView *spinner;
 @property(nonatomic, strong) NSDictionary *detail;
@@ -302,27 +304,111 @@ static NSString *AWTimecode(double seconds) {
 
     NSArray *actions = [detail[@"actions"] isKindOfClass:NSArray.class] ? detail[@"actions"] : @[];
     UILabel *actionsHeader = [self sectionLabel:@"待办"];
-    [self.stack addArrangedSubview:actionsHeader];
-    [self.stack setCustomSpacing:6 afterView:actionsHeader];
+    UIButton *addButton = [UIButton buttonWithType:UIButtonTypeSystem];
+    [addButton setTitle:@"添加待办" forState:UIControlStateNormal];
+    addButton.titleLabel.font = AWFont(UIFontTextStyleFootnote, UIFontWeightSemibold);
+    [addButton setTitleColor:AWAmberColor() forState:UIControlStateNormal];
+    [addButton addTarget:self action:@selector(addActionTapped) forControlEvents:UIControlEventTouchUpInside];
+    UIView *headerSpacer = [UIView new];
+    [headerSpacer setContentHuggingPriority:1 forAxis:UILayoutConstraintAxisHorizontal];
+    UIStackView *actionsHeaderRow = [[UIStackView alloc] initWithArrangedSubviews:@[ actionsHeader, headerSpacer, addButton ]];
+    actionsHeaderRow.axis = UILayoutConstraintAxisHorizontal;
+    actionsHeaderRow.alignment = UIStackViewAlignmentCenter;
+    actionsHeaderRow.spacing = 8;
+    [self.stack addArrangedSubview:actionsHeaderRow];
+    [self.stack setCustomSpacing:8 afterView:actionsHeaderRow];
+
+    self.actionsStack = [UIStackView new];
+    self.actionsStack.axis = UILayoutConstraintAxisVertical;
+    self.actionsStack.spacing = 10;
+    [self.stack addArrangedSubview:self.actionsStack];
+    self.actionsEmptyLabel = [self bodyLabel:@"这段录音还没有待办。在转写里选中一句话，再点「添加待办」记下来。"];
+    [self populateActions:actions];
+}
+
+- (void)populateActions:(NSArray<NSDictionary *> *)actions {
+    for (UIView *view in [self.actionsStack.arrangedSubviews copy]) {
+        [self.actionsStack removeArrangedSubview:view];
+        [view removeFromSuperview];
+    }
     if (!actions.count) {
-        [self.stack addArrangedSubview:[self bodyLabel:@"这段录音没有待办。"]];
+        [self.actionsStack addArrangedSubview:self.actionsEmptyLabel];
         return;
     }
     for (NSDictionary *action in actions) {
-        NSString *text = [action[@"text"] isKindOfClass:NSString.class] ? action[@"text"] : @"";
-        NSString *due = [action[@"due_label"] isKindOfClass:NSString.class] ? action[@"due_label"] : @"";
-        BOOL done = [action[@"done"] boolValue];
-        UILabel *label = [UILabel new];
-        label.numberOfLines = 0;
-        NSString *line = due.length ? [NSString stringWithFormat:@"%@  ·  %@", text, due] : text;
-        NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] initWithString:line attributes:@{
-            NSFontAttributeName: AWFont(UIFontTextStyleBody, UIFontWeightRegular),
-            NSForegroundColorAttributeName: done ? AWMutedColor() : AWInkColor(),
-        }];
-        if (done) [attr addAttribute:NSStrikethroughStyleAttributeName value:@(NSUnderlineStyleSingle) range:NSMakeRange(0, attr.length)];
-        label.attributedText = attr;
-        [self.stack addArrangedSubview:label];
+        [self.actionsStack addArrangedSubview:[self labelForAction:action]];
     }
+}
+
+- (UILabel *)labelForAction:(NSDictionary *)action {
+    NSString *text = [action[@"text"] isKindOfClass:NSString.class] ? action[@"text"] : @"";
+    NSString *due = [action[@"due_label"] isKindOfClass:NSString.class] ? action[@"due_label"] : @"";
+    BOOL done = [action[@"done"] boolValue];
+    UILabel *label = [UILabel new];
+    label.numberOfLines = 0;
+    NSString *line = due.length ? [NSString stringWithFormat:@"%@  ·  %@", text, due] : text;
+    NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] initWithString:line attributes:@{
+        NSFontAttributeName: AWFont(UIFontTextStyleBody, UIFontWeightRegular),
+        NSForegroundColorAttributeName: done ? AWMutedColor() : AWInkColor(),
+    }];
+    if (done) [attr addAttribute:NSStrikethroughStyleAttributeName value:@(NSUnderlineStyleSingle) range:NSMakeRange(0, attr.length)];
+    label.attributedText = attr;
+    return label;
+}
+
+- (void)addActionTapped {
+    [self.view endEditing:YES];
+    NSString *prefill = @"";
+    UITextRange *range = self.transcriptView.selectedTextRange;
+    if (range && !range.isEmpty) {
+        prefill = [self.transcriptView textInRange:range] ?: @"";
+        prefill = [prefill stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    }
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"添加待办"
+                                                                   message:@"只有你确认的内容才会保存，系统不会自动生成待办。"
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) {
+        field.placeholder = @"要做什么";
+        field.text = prefill;
+        field.clearButtonMode = UITextFieldViewModeWhileEditing;
+    }];
+    __weak typeof(self) weakSelf = self;
+    [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    [alert addAction:[UIAlertAction actionWithTitle:@"保存" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+        typeof(self) self = weakSelf;
+        if (!self) return;
+        NSString *text = [alert.textFields.firstObject.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if (text.length == 0) {
+            [AWToastView showMessage:@"请写下待办内容。" inView:self.view];
+            return;
+        }
+        [self saveActionWithText:text];
+    }]];
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
+- (void)saveActionWithText:(NSString *)text {
+    NSDictionary *detail = self.detail ?: self.item;
+    NSString *fileID = [detail[@"id"] isKindOfClass:NSString.class] ? detail[@"id"] : @"";
+    if (fileID.length == 0) {
+        [AWToastView showMessage:@"缺少录音标识。" inView:self.view];
+        return;
+    }
+    __weak typeof(self) weakSelf = self;
+    [self.client createActionForRecording:fileID text:text completion:^(BOOL success, NSError *error) {
+        typeof(self) self = weakSelf;
+        if (!self) return;
+        if (!success) {
+            [AWToastView showMessage:error.localizedDescription ?: @"无法添加待办" inView:self.view];
+            return;
+        }
+        [AWToastView showMessage:@"已添加待办，可在「待办」里查看。" inView:self.view];
+        if (self.actionsEmptyLabel.superview == self.actionsStack) {
+            [self.actionsStack removeArrangedSubview:self.actionsEmptyLabel];
+            [self.actionsEmptyLabel removeFromSuperview];
+        }
+        [self.actionsStack addArrangedSubview:[self labelForAction:@{ @"text": text, @"done": @NO }]];
+    }];
 }
 
 - (void)playTapped {
