@@ -1,6 +1,6 @@
 Package: com.liseng.audiowatch.standalone
 Name: 录音监控
-Version: 1.0.24
+Version: 1.0.25
 Architecture: iphoneos-arm64
 Description: 选择文件夹，先验证 WebDAV，再把已有和新录音按原文件名上传；断网时保留队列并自动续传。
 Maintainer: liseng

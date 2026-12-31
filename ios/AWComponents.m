@@ -17,10 +17,6 @@
 - (CGRect)rightViewRectForBounds:(CGRect)bounds {
     return CGRectMake(CGRectGetMaxX(bounds) - 48, 0, 48, CGRectGetHeight(bounds));
 }
-- (BOOL)canPerformAction:(SEL)action withSender:(id)sender {
-    if (action == @selector(paste:)) return YES;
-    return [super canPerformAction:action withSender:sender];
-}
 @end
 
 static BOOL AWCanUseSystemPasteControl(void) {
@@ -178,11 +174,15 @@ static BOOL AWCanUseSystemPasteControl(void) {
     _captionLabel.adjustsFontForContentSizeCategory = YES;
     _captionLabel.textColor = AWMutedColor();
 
-    UIControl *nativePasteControl = nil;
     if (secure) {
         if (AWCanUseSystemPasteControl()) {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wunguarded-availability-new"
+            self.pasteConfiguration = [[UIPasteConfiguration alloc] initWithAcceptableTypeIdentifiers:@[
+                @"public.text",
+                @"public.plain-text",
+                @"public.utf8-plain-text",
+            ]];
             UIPasteControlConfiguration *configuration = [UIPasteControlConfiguration new];
             configuration.displayMode = UIPasteControlDisplayModeLabelOnly;
             configuration.baseForegroundColor = AWAmberColor();
@@ -191,8 +191,8 @@ static BOOL AWCanUseSystemPasteControl(void) {
             UIPasteControl *control = [[UIPasteControl alloc] initWithConfiguration:configuration];
             control.translatesAutoresizingMaskIntoConstraints = NO;
             control.accessibilityLabel = @"粘贴到输入框";
+            control.target = self;
             _pasteButton = control;
-            nativePasteControl = control;
 #pragma clang diagnostic pop
         } else {
             UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
@@ -241,12 +241,6 @@ static BOOL AWCanUseSystemPasteControl(void) {
     } else if (secure) {
         _textField.textContentType = UITextContentTypePassword;
         _textField.returnKeyType = UIReturnKeyDone;
-    }
-    if (nativePasteControl) {
-#pragma clang diagnostic push
-#pragma clang diagnostic ignored "-Wunguarded-availability-new"
-        ((UIPasteControl *)nativePasteControl).target = _textField;
-#pragma clang diagnostic pop
     }
     [_fieldBox addSubview:_textField];
 
@@ -360,9 +354,41 @@ static BOOL AWCanUseSystemPasteControl(void) {
         [self setErrorText:@"剪贴板里没有可粘贴的文本"];
         return;
     }
+    [self applyPastedText:text];
+}
+
+- (void)applyPastedText:(NSString *)text {
+    if (text.length == 0) {
+        [self setErrorText:@"剪贴板里没有可粘贴的文字"];
+        return;
+    }
     [self setErrorText:nil];
     _textField.text = text;
     [_textField sendActionsForControlEvents:UIControlEventEditingChanged];
+    [_textField becomeFirstResponder];
+}
+
+- (void)pasteItemProviders:(NSArray<NSItemProvider *> *)itemProviders {
+    for (NSItemProvider *provider in itemProviders) {
+        if (![provider canLoadObjectOfClass:NSString.class]) continue;
+        __weak typeof(self) weakSelf = self;
+        [provider loadObjectOfClass:NSString.class completionHandler:^(id<NSItemProviderReading> object, NSError *error) {
+            typeof(self) self = weakSelf;
+            if (!self) return;
+            if (error || ![object isKindOfClass:NSString.class]) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [self setErrorText:@"无法从剪贴板读取文字，请确认复制的是普通文本。"];
+                });
+                return;
+            }
+            NSString *text = (NSString *)object;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [self applyPastedText:text];
+            });
+        }];
+        return;
+    }
+    [self setErrorText:@"剪贴板里没有可粘贴的文字"];
 }
 
 - (void)toggleReveal {
