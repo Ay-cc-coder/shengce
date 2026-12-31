@@ -114,6 +114,7 @@
 
 - (void)viewWillDisappear:(BOOL)animated {
     [super viewWillDisappear:animated];
+    [self persistLibraryAddress];
     [self.statusTimer invalidate];
     self.statusTimer = nil;
 }
@@ -178,7 +179,7 @@
     [self.stack addArrangedSubview:connectionCard];
     [self.stack setCustomSpacing:18 afterView:connectionCard];
 
-    self.serverField = [[AWFieldView alloc] initWithTitle:@"服务器地址"
+    self.serverField = [[AWFieldView alloc] initWithTitle:@"WebDAV 地址"
                                               placeholder:@"https://dav.example.com/recordings/"
                                                    secure:NO
                                              keyboardType:UIKeyboardTypeURL];
@@ -561,6 +562,15 @@
     if (self.config) self.config.webUIURL = draft.webUIURL;
 }
 
+- (void)persistLibraryAddress {
+    if (!self.webUIField) return;
+    NSString *url = self.webUIField.textField.text ?: @"";
+    AWConfig *config = [AWConfig new];
+    config.webUIURL = url;
+    [config saveWebUIURL];
+    self.config.webUIURL = url;
+}
+
 - (void)updateServerButton {
     NSString *raw = self.serverField.textField.text ?: @"";
     if (raw.length == 0) raw = self.config.server ?: @"";
@@ -587,7 +597,7 @@
 
 - (void)webUIChanged:(UITextField *)field {
     if (self.suppressFieldChange) return;
-    [self saveDraftConfiguration];
+    [self persistLibraryAddress];
 }
 
 - (void)deleteSwitchChanged:(UISwitch *)sender {
@@ -1373,6 +1383,10 @@
 
 - (void)registerNotifications {
     [[NSNotificationCenter defaultCenter] addObserver:self
+                                             selector:@selector(appWillResignActive:)
+                                                 name:UIApplicationWillResignActiveNotification
+                                               object:nil];
+    [[NSNotificationCenter defaultCenter] addObserver:self
                                              selector:@selector(keyboardWillChange:)
                                                  name:UIKeyboardWillChangeFrameNotification
                                                object:nil];
@@ -1388,6 +1402,10 @@
                                              selector:@selector(fieldEndedEditing:)
                                                  name:UITextFieldTextDidEndEditingNotification
                                                object:nil];
+}
+
+- (void)appWillResignActive:(NSNotification *)note {
+    [self persistLibraryAddress];
 }
 
 - (void)keyboardWillChange:(NSNotification *)note {
@@ -1420,6 +1438,10 @@
 }
 
 - (void)fieldEndedEditing:(NSNotification *)note {
+    if (note.object == self.webUIField.textField) {
+        [self persistLibraryAddress];
+        return;
+    }
     if (note.object != self.passwordField.textField) return;
     NSString *password = self.passwordField.textField.text;
     if (password.length == 0) return;

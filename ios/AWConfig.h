@@ -26,6 +26,7 @@ NS_ASSUME_NONNULL_BEGIN
 + (void)clearTestLeftovers;
 + (instancetype)configFromDaemonDictionary:(NSDictionary *)dictionary;
 - (void)saveLocal;
+- (void)saveWebUIURL;
 - (BOOL)markVerifiedWithPassword:(NSString *)password;
 - (void)invalidateVerification;
 - (NSDictionary *)daemonPayloadWithPassword:(nullable NSString *)password;

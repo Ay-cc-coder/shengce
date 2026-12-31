@@ -80,6 +80,12 @@ static void AWRemoveWebDAVDefaults(NSUserDefaults *defaults) {
     [defaults synchronize];
 }
 
+- (void)saveWebUIURL {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults setObject:self.webUIURL ?: @"" forKey:AWLocalWebUIURL];
+    [defaults synchronize];
+}
+
 - (BOOL)markVerifiedWithPassword:(NSString *)password {
     if (password.length == 0) return NO;
     NSString *error = nil;

@@ -23,6 +23,11 @@
 }
 @end
 
+static BOOL AWCanUseSystemPasteControl(void) {
+    return NSClassFromString(@"UIPasteControl") != nil &&
+           NSClassFromString(@"UIPasteControlConfiguration") != nil;
+}
+
 @implementation AWCardView
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -149,7 +154,7 @@
 @property(nonatomic, strong) UILabel *hintLabel;
 @property(nonatomic, strong) UIView *fieldBox;
 @property(nonatomic, strong) UIButton *revealButton;
-@property(nonatomic, strong) UIButton *pasteButton;
+@property(nonatomic, strong) UIControl *pasteButton;
 @property(nonatomic, copy) NSString *errorText;
 @property(nonatomic, copy) NSString *hintText;
 @property(nonatomic, assign) BOOL fieldFocused;
@@ -173,15 +178,33 @@
     _captionLabel.adjustsFontForContentSizeCategory = YES;
     _captionLabel.textColor = AWMutedColor();
 
+    UIControl *nativePasteControl = nil;
     if (secure) {
-        _pasteButton = [UIButton buttonWithType:UIButtonTypeSystem];
-        _pasteButton.translatesAutoresizingMaskIntoConstraints = NO;
-        _pasteButton.titleLabel.font = AWFont(UIFontTextStyleCaption1, UIFontWeightSemibold);
-        [_pasteButton setTitle:@"粘贴" forState:UIControlStateNormal];
-        [_pasteButton setTitleColor:AWAmberColor() forState:UIControlStateNormal];
-        [_pasteButton setTitleColor:AWMutedColor() forState:UIControlStateDisabled];
-        _pasteButton.accessibilityLabel = @"粘贴到输入框";
-        [_pasteButton addTarget:self action:@selector(pasteFromClipboard) forControlEvents:UIControlEventTouchUpInside];
+        if (AWCanUseSystemPasteControl()) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunguarded-availability-new"
+            UIPasteControlConfiguration *configuration = [UIPasteControlConfiguration new];
+            configuration.displayMode = UIPasteControlDisplayModeLabelOnly;
+            configuration.baseForegroundColor = AWAmberColor();
+            configuration.baseBackgroundColor = UIColor.clearColor;
+            configuration.cornerStyle = UIButtonConfigurationCornerStyleSmall;
+            UIPasteControl *control = [[UIPasteControl alloc] initWithConfiguration:configuration];
+            control.translatesAutoresizingMaskIntoConstraints = NO;
+            control.accessibilityLabel = @"粘贴到输入框";
+            _pasteButton = control;
+            nativePasteControl = control;
+#pragma clang diagnostic pop
+        } else {
+            UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+            button.translatesAutoresizingMaskIntoConstraints = NO;
+            button.titleLabel.font = AWFont(UIFontTextStyleCaption1, UIFontWeightSemibold);
+            [button setTitle:@"粘贴" forState:UIControlStateNormal];
+            [button setTitleColor:AWAmberColor() forState:UIControlStateNormal];
+            [button setTitleColor:AWMutedColor() forState:UIControlStateDisabled];
+            button.accessibilityLabel = @"粘贴到输入框";
+            [button addTarget:self action:@selector(pasteFromClipboard) forControlEvents:UIControlEventTouchUpInside];
+            _pasteButton = button;
+        }
         [_pasteButton setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         [_pasteButton setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
     }
@@ -218,6 +241,12 @@
     } else if (secure) {
         _textField.textContentType = UITextContentTypePassword;
         _textField.returnKeyType = UIReturnKeyDone;
+    }
+    if (nativePasteControl) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wunguarded-availability-new"
+        ((UIPasteControl *)nativePasteControl).target = _textField;
+#pragma clang diagnostic pop
     }
     [_fieldBox addSubview:_textField];
 
