@@ -26,7 +26,7 @@ static NSString *AWTimecode(double seconds) {
     return [NSString stringWithFormat:@"%02ld:%02ld", (long)(total / 60), (long)(total % 60)];
 }
 
-@interface AWLibraryDetailViewController () <AVAudioPlayerDelegate>
+@interface AWLibraryDetailViewController () <AVAudioPlayerDelegate, UITextViewDelegate>
 @property(nonatomic, strong) NSDictionary *item;
 @property(nonatomic, copy) NSString *baseURL;
 @property(nonatomic, strong) AWLibraryClient *client;
@@ -51,6 +51,7 @@ static NSString *AWTimecode(double seconds) {
 @property(nonatomic, strong) UILabel *durationLabel;
 @property(nonatomic, assign) BOOL seeking;
 @property(nonatomic, assign) BOOL wasPlayingBeforeSeek;
+@property(nonatomic, copy) NSString *selectedTranscriptText;
 @end
 
 @implementation AWLibraryDetailViewController
@@ -281,6 +282,7 @@ static NSString *AWTimecode(double seconds) {
     self.transcriptView.translatesAutoresizingMaskIntoConstraints = NO;
     self.transcriptView.editable = NO;
     self.transcriptView.selectable = YES;
+    self.transcriptView.delegate = self;
     self.transcriptView.scrollEnabled = YES;
     self.transcriptView.backgroundColor = [AWPaperColor() colorWithAlphaComponent:0.72];
     self.transcriptView.textColor = AWInkColor();
@@ -356,11 +358,20 @@ static NSString *AWTimecode(double seconds) {
     return label;
 }
 
+- (void)textViewDidChangeSelection:(UITextView *)textView {
+    if (textView != self.transcriptView) return;
+    UITextRange *range = textView.selectedTextRange;
+    if (!range || range.isEmpty) return;
+    NSString *text = [textView textInRange:range] ?: @"";
+    text = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (text.length) self.selectedTranscriptText = text;
+}
+
 - (void)addActionTapped {
     [self.view endEditing:YES];
-    NSString *prefill = @"";
+    NSString *prefill = self.selectedTranscriptText ?: @"";
     UITextRange *range = self.transcriptView.selectedTextRange;
-    if (range && !range.isEmpty) {
+    if (prefill.length == 0 && range && !range.isEmpty) {
         prefill = [self.transcriptView textInRange:range] ?: @"";
         prefill = [prefill stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     }
@@ -403,6 +414,7 @@ static NSString *AWTimecode(double seconds) {
             return;
         }
         [AWToastView showMessage:@"已添加待办，可在「待办」里查看。" inView:self.view];
+        self.selectedTranscriptText = @"";
         if (self.actionsEmptyLabel.superview == self.actionsStack) {
             [self.actionsStack removeArrangedSubview:self.actionsEmptyLabel];
             [self.actionsEmptyLabel removeFromSuperview];

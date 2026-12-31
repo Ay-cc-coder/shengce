@@ -76,13 +76,14 @@ git ls-files ios/ | grep -E '\.theos/|\.modulecache/|\.ipa-inspect/' || true
 # 检查 IPA 内文件
 unzip -l ios/packages/*.ipa
 
-# 解包检查 Info.plist、架构和 entitlements
+# 解包检查 Info.plist 和架构
 rm -rf /tmp/shengce-ipa && mkdir -p /tmp/shengce-ipa
 unzip -q ios/packages/*.ipa -d /tmp/shengce-ipa
 file /tmp/shengce-ipa/Payload/AudioWatch.app/AudioWatch
-ldid -e /tmp/shengce-ipa/Payload/AudioWatch.app/AudioWatch
+# 仅当检查的是带签名的本地构建时，再查看 entitlements：
+# ldid -e /tmp/shengce-ipa/Payload/AudioWatch.app/AudioWatch
 ```
 
-确认 `AudioWatch.app/Info.plist` 含有 `UIBackgroundModes = audio`、`MinimumOSVersion = 15.0`、`CFBundleSupportedPlatforms = iPhoneOS`；确认 executable 是 `arm64`，且 entitlements 中保留 `platform-application`、`no-sandbox`、网络客户端/服务端权限。
+确认 `AudioWatch.app/Info.plist` 含有 `UIBackgroundModes = audio`、`MinimumOSVersion = 15.0`、`CFBundleSupportedPlatforms = iPhoneOS`；确认 executable 是 `arm64`。CI 现在只产出未签名 IPA；如果使用带签名的本地构建或自行签名，需确认 entitlements 中保留 `platform-application`、`no-sandbox`、网络客户端/服务端权限。
 
 截图中的 `trycloudflare.com` / `awtest` 是测试环境，不是真实账号；如果不想公开测试截图，可以删除 `ios/docs/screenshots/` 下的对应文件或替换成自己的截图。
