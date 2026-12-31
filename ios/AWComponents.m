@@ -369,26 +369,85 @@ static BOOL AWCanUseSystemPasteControl(void) {
 }
 
 - (void)pasteItemProviders:(NSArray<NSItemProvider *> *)itemProviders {
-    for (NSItemProvider *provider in itemProviders) {
-        if (![provider canLoadObjectOfClass:NSString.class]) continue;
-        __weak typeof(self) weakSelf = self;
-        [provider loadObjectOfClass:NSString.class completionHandler:^(id<NSItemProviderReading> object, NSError *error) {
-            typeof(self) self = weakSelf;
-            if (!self) return;
-            if (error || ![object isKindOfClass:NSString.class]) {
-                dispatch_async(dispatch_get_main_queue(), ^{
-                    [self setErrorText:@"无法从剪贴板读取文字，请确认复制的是普通文本。"];
-                });
-                return;
-            }
-            NSString *text = (NSString *)object;
+    [self tryPasteFromProviders:itemProviders index:0];
+}
+
+- (void)tryPasteFromProviders:(NSArray<NSItemProvider *> *)providers index:(NSUInteger)index {
+    if (index >= providers.count) {
+        [self fallbackPasteFromPasteboard];
+        return;
+    }
+    [self loadTextFromProvider:providers[index] typeIndex:0 completion:^(NSString * _Nullable text) {
+        if (text.length) {
             dispatch_async(dispatch_get_main_queue(), ^{
                 [self applyPastedText:text];
             });
-        }];
+            return;
+        }
+        [self tryPasteFromProviders:providers index:index + 1];
+    }];
+}
+
+- (void)loadTextFromProvider:(NSItemProvider *)provider
+                   typeIndex:(NSUInteger)typeIndex
+                  completion:(void (^)(NSString * _Nullable text))completion {
+    static NSArray<NSString *> *types;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        types = @[
+            @"public.utf8-plain-text",
+            @"public.utf16-external-plain-text",
+            @"public.utf16-plain-text",
+            @"public.plain-text",
+            @"public.text",
+        ];
+    });
+    if (typeIndex >= types.count) {
+        completion(nil);
         return;
     }
-    [self setErrorText:@"剪贴板里没有可粘贴的文字"];
+    NSString *type = types[typeIndex];
+    if (![provider hasItemConformingToTypeIdentifier:type]) {
+        [self loadTextFromProvider:provider typeIndex:typeIndex + 1 completion:completion];
+        return;
+    }
+    [provider loadItemForTypeIdentifier:type options:nil completionHandler:^(id item, NSError *error) {
+        NSString *text = [self textFromLoadedItem:item];
+        if (text.length) {
+            completion(text);
+        } else {
+            [self loadTextFromProvider:provider typeIndex:typeIndex + 1 completion:completion];
+        }
+    }];
+}
+
+- (NSString *)textFromLoadedItem:(id)item {
+    if ([item isKindOfClass:NSString.class]) return (NSString *)item;
+    if ([item isKindOfClass:NSAttributedString.class]) return ((NSAttributedString *)item).string;
+    if ([item isKindOfClass:NSData.class]) {
+        NSData *data = (NSData *)item;
+        for (NSNumber *encoding in @[
+            @(NSUTF8StringEncoding),
+            @(NSUTF16StringEncoding),
+            @(NSUTF16LittleEndianStringEncoding),
+            @(NSUTF16BigEndianStringEncoding),
+        ]) {
+            NSString *text = [[NSString alloc] initWithData:data encoding:(NSStringEncoding)encoding.unsignedIntegerValue];
+            if (text.length) return text;
+        }
+    }
+    return nil;
+}
+
+- (void)fallbackPasteFromPasteboard {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSString *text = UIPasteboard.generalPasteboard.string;
+        if (text.length) {
+            [self applyPastedText:text];
+            return;
+        }
+        [self setErrorText:@"无法从剪贴板读取文字。请确认剪贴板里是普通文本，并在系统设置中允许本 App 粘贴。"];
+    });
 }
 
 - (void)toggleReveal {
