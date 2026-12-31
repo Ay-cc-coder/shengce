@@ -10,7 +10,7 @@ export function NotFoundPage() {
         title="这一页不在档案里"
         action={
           <Link to="/" className="btn btn--primary">
-            回到总览
+            回到工作台
           </Link>
         }
       >
